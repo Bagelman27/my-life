@@ -17,24 +17,69 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const safeUrl = u => (/^https?:\/\//i.test(u || '') ? u : '');
 let tab = location.hash.slice(1) || 'today', drill = null, picked = null;
 
+const PATHS = {
+  today: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>',
+  health: '<path d="M12 20s-8-4.9-8-10.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.4C20 15.1 12 20 12 20z"/>',
+  gym: '<path d="M7 7v10M17 7v10M3.5 9.5v5M20.5 9.5v5M7 12h10"/>',
+  food: '<path d="M4 9h16l-1.6 10H5.6L4 9zM9 9l2-5M15 9l-2-5"/>',
+  school: '<path d="M2.5 9L12 4.5 21.5 9 12 13.5 2.5 9zM7 11.5V16c3 2.4 7 2.4 10 0v-4.5M21.5 9v5"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  poker: '<path d="M12 3.5C9 7.5 4.5 9.8 4.5 13.3a3.6 3.6 0 0 0 6.2 2.5L9.5 20h5l-1.2-4.2a3.6 3.6 0 0 0 6.2-2.5C19.5 9.8 15 7.5 12 3.5z"/>',
+  settings: '<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  left: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
+  right: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
+  star: '<path d="M12 4l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7z"/>'
+};
+const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
+const PHONE_TABS = ['today', 'gym', 'calendar', 'school'];
+
 const metric = m => ({ on: true, ...m, ...get('cfg|' + m.id, {}) });
 const metrics = () => METRICS.map(metric).filter(m => m.on);
 const dayVal = (date, id) => get(`day|${date}|${id}`, 0);
 const met = (m, date) => (m.check ? !!dayVal(date, m.id) : dayVal(date, m.id) >= m.target);
 const gym = () => { const w = $('#gym').contentWindow; return w && w.gymToday ? w : null; };
-const card = (title, body, cls = '') => `<section class="card ${cls}"><h2>${title}</h2>${body}</section>`;
+const card = (title, body, cls = '') => `<section class="group ${cls}"><h2>${title}</h2><div class="panel">${body}</div></section>`;
 const empty = t => `<p class="muted">${t}</p>`;
 
 // ---- Health ----
 function metricRow(m, date) {
   const v = dayVal(date, m.id);
-  if (m.check) return `<div class="row"><span class="grow">${m.name}</span><button class="${v ? 'on' : ''}" data-check="day|${date}|${m.id}" aria-pressed="${!!v}" aria-label="${m.name}">✓</button></div>`;
+  if (m.check) return `<div class="row"><span class="grow">${m.name}</span><button class="tick ${v ? 'on' : ''}" data-check="day|${date}|${m.id}" aria-pressed="${!!v}" aria-label="${m.name}">${ic('check')}</button></div>`;
   const pct = Math.min(100, m.target ? v / m.target * 100 : 0);
-  return `<div class="row metric"><div class="grow"><div>${m.name} <span class="${pct >= 100 ? 'done' : 'muted'}">${v || 0} / ${m.target} ${m.unit}</span></div><div class="bar"><i class="${pct >= 100 ? 'full' : ''}" style="width:${pct}%"></i></div></div>
+  return `<div class="row metric"><div class="grow"><div class="name">${m.name} <span class="${pct >= 100 ? 'done' : ''}">${v || 0} <small>of ${m.target} ${m.unit}</small></span></div><div class="bar"><i class="${pct >= 100 ? 'full' : ''}" style="width:${pct}%"></i></div></div>
     ${(m.quick || []).map(q => `<button data-add="day|${date}|${m.id}" data-n="${q}">+${q}</button>`).join('')}
     <input type="number" inputmode="decimal" min="0" step="any" data-set="day|${date}|${m.id}" value="${v || ''}" aria-label="${m.name} total" placeholder="total"></div>`;
 }
-const checklist = date => metrics().map(m => metricRow(m, date)).join('');
+const checklist = date => `<div class="tiles">${metrics().map(m => metricRow(m, date)).join('')}</div>`;
+
+// Share of today's targets met, or null for a day with nothing logged.
+function dayShare(date) {
+  const ms = metrics();
+  if (!ms.length || !Object.keys(db).some(k => k.startsWith(`day|${date}|`))) return null;
+  return ms.filter(m => met(m, date)).length / ms.length;
+}
+// Days in a row with at least half the targets met. An unfinished today doesn't break it.
+function streak() {
+  let n = 0;
+  for (let i = 0; i < 400; i++) {
+    const share = dayShare(iso(addDays(new Date(), -i)));
+    if (share >= 0.5) n++; else if (i > 0) break;
+  }
+  return n;
+}
+function heatmap() {
+  const now = new Date(), start = addDays(now, -((now.getDay() + 6) % 7) - 77);
+  let cells = '';
+  for (let i = 0; i < 84; i++) {
+    const date = iso(addDays(start, i)), share = dayShare(date);
+    const level = share === null ? 0 : share >= 1 ? 4 : share >= 0.66 ? 3 : share >= 0.33 ? 2 : 1;
+    cells += `<i class="l${level} ${date > today() ? 'future' : ''}" title="${nice(date)}${share === null ? '' : ': ' + Math.round(share * 100) + '%'}"></i>`;
+  }
+  return `<div class="heat" role="img" aria-label="Targets met each day over the last 12 weeks">${cells}</div>`;
+}
 
 function score(days) {
   let hit = 0, all = 0;
@@ -65,15 +110,10 @@ function jumpCard() {
 
 function healthView() {
   const weights = list('weight').map(w => ({ x: w.id, y: w.kg })).sort((a, b) => a.x.localeCompare(b.x));
-  const week = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = iso(addDays(new Date(), -i)), ms = metrics();
-    week.push(`<div class="row"><span class="grow">${nice(d)}</span><span>${ms.filter(m => met(m, d)).length} / ${ms.length}</span></div>`);
-  }
   const s = score(7);
   return `<div class="grid">${card('Today', checklist(today()))}
     ${card('Body weight', `${chart(weights, 'kg')}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg today"><button class="primary">Save weight</button></form>`)}
-    ${card('Consistency, last 7 days', `<div class="big">${s === null ? '–' : s + '%'}</div>${empty('Share of targets met on days you logged.')}${week.join('')}`)}
+    ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met.')}${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
     ${jumpCard()}</div>`;
 }
 
@@ -85,9 +125,9 @@ function gymCards(date) {
   if (week < 1) return card('Gym', empty(`Your programme starts ${nice(start)}.`));
   if (week > 24) return card('Gym', empty('The 24 weeks are finished. Change the start date in Settings to run it again.'));
   const s = w.gymToday(week, dow), night = w.gymNight(week, dow);
-  const session = s ? card(`Gym · week ${week} · ${esc(s.title)}`, s.list.map(x => `<div class="row"><span class="grow ${x.done ? 'done' : ''}">${x.done ? '✓ ' : ''}${esc(x.name)}</span><span class="muted">${esc(x.rx)}</span></div>`).join('') + `<div class="btns"><button class="primary" data-opengym="${dow}">Log this session</button></div>`)
-    : card(`Gym · week ${week}`, empty(dow === 'Wed' && week > 4 ? 'Game day. No gym session.' : 'No gym session today.'));
-  return session + card('Nightly routine', night.map(n => `<div class="row"><span class="grow">${esc(n.name)} <span class="muted">${esc(n.rx)}</span></span>${n.skip ? '<span class="muted">skip</span>' : `<button class="${n.done ? 'on' : ''}" data-night="${esc(n.id)}" aria-pressed="${n.done}" aria-label="${esc(n.name)}">✓</button>`}</div>`).join(''));
+  const session = s ? card(esc(s.title), s.list.map(x => `<div class="row"><span class="grow ${x.done ? 'done' : ''}">${x.done ? '✓ ' : ''}${esc(x.name)}</span><span class="muted">${esc(x.rx)}</span></div>`).join('') + `<div class="btns"><button class="primary" data-opengym="${dow}">Log this session</button></div>`)
+    : card('Gym', empty(dow === 'Wed' && week > 4 ? 'Game day. No gym session.' : 'No gym session today.'));
+  return session + card('Nightly routine', night.map(n => `<div class="row"><span class="grow">${esc(n.name)} <span class="muted">${esc(n.rx)}</span></span>${n.skip ? '<span class="muted">skip</span>' : `<button class="tick ${n.done ? 'on' : ''}" data-night="${esc(n.id)}" aria-pressed="${n.done}" aria-label="${esc(n.name)}">${ic('check')}</button>`}</div>`).join(''));
 }
 
 // ---- Food ----
@@ -95,9 +135,9 @@ function foodView() {
   const items = list('shop').sort((a, b) => a.got - b.got || a.name.localeCompare(b.name));
   const shown = items.filter(i => i.need);
   const usual = items.filter(i => !i.need && i.usual);
-  return `<div class="grid">${card('Shopping list', (shown.map(i => `<div class="row"><button class="${i.got ? 'on' : ''}" data-got="${i.key}" aria-label="Got ${esc(i.name)}">✓</button><span class="grow ${i.got ? 'struck' : ''}">${esc(i.name)}</span><button data-usual="${i.key}" aria-pressed="${!!i.usual}" title="Keep as a regular">${i.usual ? '★' : '☆'}</button><button data-unneed="${i.key}" aria-label="Remove ${esc(i.name)}">✕</button></div>`).join('') || empty('The list is empty.'))
+  return `<div class="grid">${card('Shopping list', (shown.map(i => `<div class="row"><button class="tick ${i.got ? 'on' : ''}" data-got="${i.key}" aria-label="Got ${esc(i.name)}">${ic('check')}</button><span class="grow ${i.got ? 'struck' : ''}">${esc(i.name)}</span><button class="icon" data-usual="${i.key}" aria-pressed="${!!i.usual}" title="Keep as a regular">${ic('star', i.usual ? 'solid' : '')}</button><button class="icon" data-unneed="${i.key}" aria-label="Remove ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('The list is empty.'))
     + `<form data-form="shop"><input type="text" name="name" required maxlength="80" placeholder="Add an item"><button class="primary">Add</button></form>${shown.some(i => i.got) ? '<div class="btns"><button data-clearbought="1">Clear ticked items</button></div>' : ''}`)}
-    ${card('Regulars', usual.map(i => `<div class="row"><span class="grow">${esc(i.name)}</span><button data-need="${i.key}">Add to list</button><button data-del="${i.key}" aria-label="Delete ${esc(i.name)}">✕</button></div>`).join('') || empty('Star an item to keep it here after you buy it.'))}</div>`;
+    ${card('Regulars', usual.map(i => `<div class="row"><span class="grow">${esc(i.name)}</span><button data-need="${i.key}">Add to list</button><button class="icon" data-del="${i.key}" aria-label="Delete ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('Star an item to keep it here after you buy it.'))}</div>`;
 }
 
 // ---- School and links ----
@@ -133,11 +173,11 @@ function minervaCard() {
 const tasks = () => list('school').concat(minervaTasks()).sort((a, b) => a.done - b.done || a.due.localeCompare(b.due));
 function taskRow(t) {
   const late = !t.done && t.due < today();
-  return `<div class="row"><button class="${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">✓</button><span class="grow ${t.done ? 'struck' : ''}">${esc(t.title)}${t.course ? ` <span class="muted">${esc(t.course)}</span>` : ''}</span><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}</span>${t.minerva ? '' : `<button data-del="${t.key}" aria-label="Delete ${esc(t.title)}">✕</button>`}</div>`;
+  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button><span class="grow ${t.done ? 'struck' : ''}">${esc(shortTitle(t.title))}${t.course ? ` <span class="muted">${esc(t.course)}</span>` : ''}</span><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}</span>${t.minerva ? '' : `<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button>`}</div>`;
 }
 function links(group) {
   const rows = list('link').filter(l => l.group === group);
-  return rows.map(l => `<div class="row"><a class="btn grow" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.name)}</a><button data-del="${l.key}" aria-label="Delete ${esc(l.name)}">✕</button></div>`).join('')
+  return rows.map(l => `<div class="row"><a class="btn grow" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.name)}</a><button class="icon" data-del="${l.key}" aria-label="Delete ${esc(l.name)}">${ic('close')}</button></div>`).join('')
     + `<form data-form="link" data-group="${group}"><input type="text" name="name" required placeholder="Name"><input type="url" name="url" required placeholder="https://…"><button>Add link</button></form>`;
 }
 function schoolView() {
@@ -153,12 +193,14 @@ function events(from, to) {
   const imported = get('cal|import', { events: [] }).events.filter(e => e.date >= from && e.date <= to);
   return own.concat(imported).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 }
-const eventRow = (e, withDate) => `<div class="row"><span class="muted">${withDate ? nice(e.date) + ' ' : ''}${esc(e.time || 'all day')}</span><span class="grow">${esc(e.title)}</span>${e.key ? `<button data-del="${e.key}" aria-label="Delete ${esc(e.title)}">✕</button>` : ''}</div>`;
+// Feed titles repeat the due date, which is shown separately.
+const shortTitle = s => String(s).replace(/\s+-\s+Due\b.*$/i, '');
+const eventRow = (e, withDate) => `<div class="row"><span class="muted">${withDate ? nice(e.date) + ' ' : ''}${esc(e.time || 'all day')}</span><span class="grow">${esc(shortTitle(e.title))}</span>${e.key ? `<button class="icon" data-del="${e.key}" aria-label="Delete ${esc(e.title)}">${ic('close')}</button>` : ''}</div>`;
 let calMonth = today().slice(0, 7), calDay = today();
 const todos = () => list('todo').sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999'));
 function todoRow(t) {
   const late = !t.done && t.due && t.due < today();
-  return `<div class="row"><button class="${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">✓</button><span class="grow ${t.done ? 'struck' : ''}">${esc(t.title)}</span>${t.due ? `<span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}</span>` : ''}<button data-del="${t.key}" aria-label="Delete ${esc(t.title)}">✕</button></div>`;
+  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button><span class="grow ${t.done ? 'struck' : ''}">${esc(t.title)}</span>${t.due ? `<span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}</span>` : ''}<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button></div>`;
 }
 // Everything with a date between two days: events, unfinished deadlines and unfinished to-dos.
 function dated(from, to) {
@@ -178,7 +220,7 @@ function monthGrid() {
     grid += `<button class="cell ${day.startsWith(calMonth) ? '' : 'other'} ${day === today() ? 'now' : ''} ${day === calDay ? 'sel' : ''}" data-day="${day}" aria-pressed="${day === calDay}" aria-label="${nice(day)}, ${mine.length} items">
       <b>${fromIso(day).getDate()}</b>${mine.slice(0, 3).map(x => `<i class="${x.kind}">${esc(x.title)}</i>`).join('')}${mine.length > 3 ? `<small>+${mine.length - 3}</small>` : ''}</button>`;
   }
-  return `<div class="monthbar"><button data-month="-1" aria-label="Previous month">‹</button><strong>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</strong><button data-month="1" aria-label="Next month">›</button></div>
+  return `<div class="monthbar"><button data-month="-1" aria-label="Previous month">${ic('left')}</button><strong>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</strong><button data-month="1" aria-label="Next month">${ic('right')}</button></div>
     <div class="cal">${grid}</div><p class="key"><i class="event"></i> Event <i class="due"></i> Deadline <i class="todo"></i> To-do</p>`;
 }
 function calendarView() {
@@ -186,7 +228,7 @@ function calendarView() {
   const onDay = events(calDay, calDay).map(e => eventRow(e)).join('')
     + tasks().filter(t => t.due === calDay).map(taskRow).join('')
     + todos().filter(t => t.due === calDay).map(todoRow).join('');
-  return `<div class="grid">${card('Calendar', monthGrid(), 'wide')}
+  return `<div class="grid"><section class="group wide" aria-label="Month"><div class="panel">${monthGrid()}</div></section>
     ${card(nice(calDay), (onDay || empty('Nothing on this day.'))
       + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><button class="primary">Add event</button></form>`)}
     ${card('Deadlines', upcoming.map(taskRow).join('') || empty('No deadlines. Add them under School.'))}
@@ -229,27 +271,51 @@ function pokerView() {
     ${drillCard()}
     ${p && p.worst.length ? card('Mistakes to revisit', p.worst.map(m => `<div class="row"><span class="grow">${cards(m.hero)} <span class="muted">${esc(m.pos)} · ${esc(m.street)} · ${esc(m.date)}</span></span><span>${m.lost.toFixed(1)} bb</span></div>`).join('')) : ''}
     ${spots}
-    ${card('Study log', `<div class="big">${weekMin} min</div>${empty('In the last 7 days.')}${log.slice(0, 8).map(l => `<div class="row"><span class="muted">${nice(l.date)}</span><span class="grow">${l.min} min · ${esc(l.note)}</span><button data-del="${l.key}" aria-label="Delete entry">✕</button></div>`).join('')}
+    ${card('Study log', `<div class="big">${weekMin} min</div>${empty('In the last 7 days.')}${log.slice(0, 8).map(l => `<div class="row"><span class="muted">${nice(l.date)}</span><span class="grow">${l.min} min · ${esc(l.note)}</span><button class="icon" data-del="${l.key}" aria-label="Delete entry">${ic('close')}</button></div>`).join('')}
       <form data-form="study"><input type="number" name="min" min="1" required placeholder="min"><input type="text" name="note" placeholder="What you studied"><button class="primary">Log</button></form>`)}
     ${card('Study tools', links('poker'))}</div>`;
 }
 
 // ---- Today ----
+const PHASE_NAMES = ['Volume', 'Specific strength', 'Absolute strength', 'Bar speed and eccentrics', 'Speed and elasticity', 'Peak and taper'];
+function blockStrip(date) {
+  const week = programmeWeek(get('cfg|start'), date);
+  if (!week || week < 1 || week > 24) return '';
+  const weeks = [0, 1, 2, 3, 4, 5].map(p => `<span>${[1, 2, 3, 4].map(j => { const n = p * 4 + j; return `<i class="${n < week ? 'past' : n === week ? 'now' : ''}"></i>`; }).join('')}</span>`).join('');
+  return `<div class="block" role="img" aria-label="Jump block, week ${week} of 24"><p><strong>Week ${week} of 24</strong><span>${PHASE_NAMES[Math.floor((week - 1) / 4)]}</span></p><div class="weeks">${weeks}</div></div>`;
+}
+function daysUntil(date) { return Math.round((fromIso(date) - fromIso(today())) / 86400000); }
+function nextUp() {
+  const open = tasks().filter(t => !t.done).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
+  if (!open.length) return '';
+  return card('Due next', open.map(t => {
+    const n = daysUntil(t.due);
+    return `<div class="row"><span class="count ${n <= 3 ? 'soon' : ''}">${Math.abs(n)}<small>${n < 0 ? 'days late' : n === 1 ? 'day' : 'days'}</small></span>
+      <span class="grow"><span class="title">${esc(shortTitle(t.title))}</span><span class="muted">${nice(t.due)}${t.time ? ' at ' + esc(t.time) : ''}</span></span>
+      <button class="tick" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button></div>`;
+  }).join(''), 'due');
+}
+const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">${ic(id)}<span class="grow">${label}</span><span class="muted">${detail}</span>${ic('right')}</a>`;
+const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 function todayView() {
-  const d = today(), due = tasks().filter(t => !t.done && t.due <= iso(addDays(new Date(), 7)));
-  const ev = events(d, d), buy = list('shop').filter(i => i.need && !i.got).length, drills = dueDrills().length;
-  return `<div class="grid">${card('Health', checklist(d))}${gymCards(d)}
-    ${card('Today in your calendar', ev.map(e => eventRow(e)).join('') || empty('Nothing today.'))}
-    ${card('School, next 7 days', due.map(taskRow).join('') || empty('Nothing due.'))}
-    ${card('Things to do', todos().filter(t => !t.done).slice(0, 6).map(todoRow).join('') || empty('Nothing to do. Add items under Calendar.'))}
-    ${card('Also', `<div class="row"><span class="grow">Shopping items to buy</span><a class="btn" href="#food">${buy}</a></div><div class="row"><span class="grow">Poker drills due</span><a class="btn" href="#poker">${drills}</a></div>`)}</div>`;
+  const d = today(), ev = events(d, d), open = todos().filter(t => !t.done);
+  return `${blockStrip(d)}<div class="grid">${nextUp()}${card('Health', checklist(d))}${gymCards(d)}
+    ${ev.length ? card('On today', ev.map(e => eventRow(e)).join('')) : ''}
+    ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join('')) : ''}
+    ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''))}</div>`;
+}
+function moreView() {
+  const s = score(7);
+  return `<div class="grid">${card('Everything else', linkRow('health', 'Health', s === null ? 'No entries yet' : s + '% this week')
+    + linkRow('food', 'Food shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker study', dueDrills().length + ' drills due')
+    + linkRow('settings', 'Settings', auth() ? 'Sync on' : 'Sync off'))}</div>`;
 }
 
 // ---- Settings ----
 function settingsView() {
   const c = config(), a = auth();
   return `<div class="grid">${card('Jump block', `<form data-form="start"><label>Week 1 starts <input type="date" name="start" required value="${esc(get('cfg|start', ''))}"></label><button class="primary">Save</button></form>`)}
-    ${card('Daily targets', METRICS.map(metric).map(m => `<div class="row"><span class="grow">${m.name}</span>${m.check ? '' : `<input type="number" min="0" step="any" data-target="${m.id}" value="${m.target}" aria-label="${m.name} target"> ${m.unit}`}<button class="${m.on ? 'on' : ''}" data-toggle="${m.id}" aria-pressed="${m.on}" aria-label="Track ${m.name}">${m.on ? 'On' : 'Off'}</button></div>`).join(''))}
+    ${card('Daily targets', METRICS.map(metric).map(m => `<div class="row"><span class="grow">${m.name}</span>${m.check ? '' : `<input type="number" min="0" step="any" data-target="${m.id}" value="${m.target}" aria-label="${m.name} target"> ${m.unit}`}<button class="tick ${m.on ? 'on' : ''}" data-toggle="${m.id}" aria-pressed="${m.on}" aria-label="Track ${m.name}">${m.on ? 'On' : 'Off'}</button></div>`).join(''))}
     ${card('Sync between iPhone and laptop', `${a ? `<p>Signed in as ${esc(a.email)}.</p><div class="btns"><button class="primary" data-sync="1">Sync now</button><button data-signout="1">Sign out</button></div>`
       : `<p class="muted">Follow SETUP.md, then fill these in on each device.</p><form data-form="signin"><input type="url" name="url" required placeholder="Supabase project URL" value="${esc(c.url)}"><input type="text" name="key" required placeholder="Publishable (anon) key" value="${esc(c.key)}"><input type="email" name="email" required placeholder="Email" autocomplete="username"><input type="password" name="password" required placeholder="Password" autocomplete="current-password"><button class="primary">Sign in and sync</button></form>`}`)}
     ${card('Backup', `<p class="muted">Everything in one file, including gym logs.</p><div class="btns"><button data-backup="1">Save backup</button><label class="btn">Load private gym settings<input type="file" accept=".json" data-file="private" hidden></label><label class="btn">Restore dashboard backup<input type="file" accept=".json" data-file="backup" hidden></label><label class="btn">Import old jump tracker backup<input type="file" accept=".json" data-file="gym" hidden></label></div><p class="muted">Last backup: ${esc(localStorage.getItem('life:lastBackup') || 'never')}</p>`)}
@@ -281,11 +347,17 @@ document.addEventListener('input', e => {
   }
 });
 
-const VIEWS = { today: todayView, health: healthView, food: foodView, school: schoolView, calendar: calendarView, poker: pokerView, settings: settingsView };
+const VIEWS = { more: moreView, today: todayView, health: healthView, food: foodView, school: schoolView, calendar: calendarView, poker: pokerView, settings: settingsView };
 function render() {
   if (tab !== 'gym' && !VIEWS[tab]) tab = 'today';
-  $('#nav').innerHTML = TABS.map(([id, icon, name]) => `<button data-tab="${id}" ${id === tab ? 'aria-current="page"' : ''}><span>${icon}</span>${name}</button>`).join('');
-  $('#title').textContent = tab === 'today' ? nice(today()) : TABS.find(t => t[0] === tab)[2];
+  const current = PHONE_TABS.includes(tab) ? tab : 'more';
+  $('#nav').innerHTML = TABS.concat([['more', '', 'More']]).map(([id, , name]) => {
+    const phone = PHONE_TABS.includes(id), cls = phone ? '' : id === 'more' ? 'more' : 'side';
+    // on a phone "More" stands in for the screens behind it; on a laptop each has its own entry
+    const here = id === 'more' ? current === 'more' : id === tab;
+    return `<button class="${cls}" data-tab="${id}" ${here ? 'aria-current="page"' : ''}>${ic(id)}${name}</button>`;
+  }).join('');
+  $('#title').textContent = tab === 'today' ? fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' }) : tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];
   $('#gym').hidden = tab !== 'gym';
   $('#view').hidden = tab === 'gym';
   if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); }
