@@ -218,3 +218,61 @@ a.row.area-food>svg:first-child{color:var(--good)}
 a.row.area-poker>svg:first-child{color:#7c5cd6}
 a.row.area-calendar>svg:first-child{color:#2f74d0}
 @media (min-width:800px){.heat{max-width:360px}}
+
+/* ===== Phone: one column, thumb-sized where it matters, forms folded away ===== */
+@media (max-width:799px){
+  .cols{display:flex;flex-direction:column}
+  .cols>div{display:contents}
+  .cols .due{order:1}.cols .onday{order:2}.cols .day{order:3}
+  .cols .group{order:4}.cols .due{order:1}.cols .onday{order:2}.cols .day{order:3}.cols .todos{order:5}.cols .also{order:6}
+  header{margin:2px 2px 10px}
+  h1{font-size:1.65rem;white-space:nowrap;flex:none}
+  #status{flex:1;max-width:none;min-width:0}
+  .group{margin-bottom:18px}
+  .group>h2{font-size:1.15rem}
+  .panel{padding:4px 12px 8px}
+  .tiles{gap:6px}
+  .tiles .row{padding:10px}
+  .tiles .metric button[data-add],.tiles .metric input{min-height:34px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding-left:12px;padding-right:12px}
+  .chips button{flex:none}
+  .fold{border-top:1px solid var(--line)}
+  .fold>summary{color:var(--muted)}
+}
+
+/* ===== Laptop: a wide dashboard, denser rows, side rails ===== */
+@media (min-width:800px){
+  #page{max-width:1320px}
+  h1{font-size:1.9rem}
+  .group{margin-bottom:16px}
+  .group>h2{font-size:1.1rem;margin-bottom:6px}
+  .panel{border-radius:14px}
+  .row{min-height:44px}
+  button,.btn{min-height:36px;border-radius:9px;font-size:.88rem}
+  input,select{min-height:36px;border-radius:9px}
+  .block{max-width:none;margin-bottom:16px}
+  .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+  .split{display:grid;grid-template-columns:minmax(0,1fr);gap:0 16px;align-items:start}
+  .rail{min-width:0}
+  /* deadlines read as a table: title on the left, date on the right */
+  .split.school>.group .row>.grow{display:flex;justify-content:space-between;align-items:center;gap:16px}
+  .split.school>.group .row>.grow br{display:none}
+  .split.school>.group .row>.grow>span{flex:none;text-align:right}
+  /* today's figures as a compact list */
+  .cols .tiles{grid-template-columns:minmax(0,1fr);gap:0}
+  .cols .tiles .row{flex-wrap:nowrap;align-items:center;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:6px 0;gap:6px}
+  .cols .tiles .row:last-child{border-bottom:0}
+  .cols .tiles .metric>.grow{flex:1;min-width:0;min-height:0}
+  .cols .tiles .metric .name{padding:0}
+  .cols .tiles .metric .name span{font-size:1.05rem}
+  .cols .tiles .metric .name small{display:inline}
+  .cols .ring{position:static;order:-1;flex:none;width:28px;height:28px}
+  .cols .tiles .metric button[data-add]{flex:none;padding:0 8px;background:var(--fill)}
+  .cols .tiles .metric input{flex:none;width:4.6em;padding:4px 8px;background:var(--fill);text-align:right}
+  /* on Health, today's figures run across the top */
+  .grid>.day .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (min-width:1100px){
+  .cols{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr)}
+  .split{grid-template-columns:minmax(0,1fr) 340px}
+}

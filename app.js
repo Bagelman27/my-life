@@ -111,7 +111,7 @@ function jumpCard() {
 function healthView() {
   const weights = list('weight').map(w => ({ x: w.id, y: w.kg })).sort((a, b) => a.x.localeCompare(b.x));
   const s = score(7);
-  return `<div class="grid">${card('Today', checklist(today()))}
+  return `<div class="grid">${card('Today', checklist(today()), 'wide day')}
     ${sleepCard()}${trendCard()}${baselineCard()}
     ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg today"><button class="primary">Save weight</button></form>`)}
     ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met.')}${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
@@ -182,10 +182,10 @@ function links(group) {
     + `<form data-form="link" data-group="${group}"><input type="text" name="name" required placeholder="Name"><input type="url" name="url" required placeholder="https://…"><button>Add link</button></form>`;
 }
 function schoolView() {
-  return `<div class="grid">${card('Assignments and deadlines', (tasks().map(taskRow).join('') || empty('Nothing due.'))
+  return `<div class="split school">${card('Assignments and deadlines', (tasks().map(taskRow).join('') || empty('Nothing due.'))
     + '<form data-form="school"><input type="text" name="title" required placeholder="What is due"><input type="text" name="course" placeholder="Module"><input type="date" name="due" required><button class="primary">Add</button></form>')}
-    ${minervaCard()}
-    ${card('School sites', links('school'))}</div>`;
+    <div class="rail">${minervaCard()}
+    ${card('School sites', links('school'))}</div></div>`;
 }
 
 // ---- Calendar ----
@@ -229,7 +229,7 @@ function calendarView() {
   const onDay = events(calDay, calDay).map(e => eventRow(e)).join('')
     + tasks().filter(t => t.due === calDay).map(taskRow).join('')
     + todos().filter(t => t.due === calDay).map(todoRow).join('');
-  return `<div class="grid"><section class="group wide" aria-label="Month"><div class="panel">${monthGrid()}</div></section>
+  return `<div class="split month"><section class="group" aria-label="Month"><div class="panel">${monthGrid()}</div></section><div class="rail">
     ${card(nice(calDay), (onDay || empty('Nothing on this day.'))
       + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><button class="primary">Add event</button></form>`)}
     ${card('Deadlines', upcoming.map(taskRow).join('') || empty('No deadlines. Add them under School.'))}
@@ -238,7 +238,7 @@ function calendarView() {
       + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}
     ${card('Load a calendar', `<p class="muted">Load a calendar file (.ics), for example from Apple Calendar or Outlook. Loading a new file replaces the last one.</p>
       <label class="btn">Load calendar file<input type="file" accept=".ics,text/calendar" data-file="ics" hidden></label>
-      ${imp ? `<p class="muted">Loaded ${imp.events.length} events on ${nice(imp.at)}.</p>` : ''}`)}</div>`;
+      ${imp ? `<p class="muted">Loaded ${imp.events.length} events on ${nice(imp.at)}.</p>` : ''}`)}</div></div>`;
 }
 
 // ---- Poker ----
@@ -300,10 +300,12 @@ const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">
 const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 function todayView() {
   const d = today(), ev = events(d, d), open = todos().filter(t => !t.done);
-  return `${blockStrip(d)}<div class="grid">${nextUp()}${card('Health', checklist(d))}${gymCards(d)}
-    ${ev.length ? card('On today', ev.map(e => eventRow(e)).join('')) : ''}
-    ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join('')) : ''}
-    ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''))}</div>`;
+  return `${blockStrip(d)}<div class="cols">
+    <div>${nextUp()}${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
+    ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
+    ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
+    <div>${card('Health', checklist(d), 'day')}</div>
+    <div>${gymCards(d)}</div></div>`;
 }
 function moreView() {
   const s = score(7);
@@ -349,6 +351,23 @@ document.addEventListener('input', e => {
 });
 
 const VIEWS = { more: moreView, today: todayView, health: healthView, food: foodView, school: schoolView, calendar: calendarView, poker: pokerView, settings: settingsView };
+// On a phone the less-used forms fold behind a labelled row. A half-filled one stays open.
+const phone = matchMedia('(max-width:799px)');
+const FOLDS = { school: 'Add a deadline', event: 'Add an event', todo: 'Add a to-do', study: 'Log study time', link: 'Add a link' };
+function foldForms() {
+  if (!phone.matches) return;
+  document.querySelectorAll('#view form[data-form]').forEach(f => {
+    const label = FOLDS[f.dataset.form];
+    if (!label) return;
+    const fold = document.createElement('details');
+    fold.className = 'fold';
+    fold.innerHTML = `<summary>${label}</summary>`;
+    fold.open = [...f.querySelectorAll('input:not([type=date]):not([type=time])')].some(el => el.value);
+    f.replaceWith(fold);
+    fold.append(f);
+  });
+}
+phone.addEventListener('change', () => render());
 function render() {
   if (tab !== 'gym' && !VIEWS[tab]) tab = 'today';
   const current = PHONE_TABS.includes(tab) ? tab : 'more';
@@ -361,7 +380,7 @@ function render() {
   $('#title').textContent = tab === 'today' ? fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' }) : tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];
   $('#gym').hidden = tab !== 'gym';
   $('#view').hidden = tab === 'gym';
-  if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); }
+  if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); foldForms(); }
   else showCurrentWeek();
 }
 function flushGym() { const w = gym(); if (w) w.gymFlush(); }
