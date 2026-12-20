@@ -349,4 +349,11 @@ button.tick:not(.on){box-shadow:inset 0 0 0 2px #5b5b66}
 .weekbars{display:flex;gap:6px;height:118px;padding-bottom:8px}
 .weekbars>div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;font-size:.7rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .weekbars b{font-weight:600;color:var(--ink)}
-.weekbars i{width:100%;max-width:26px;min-height:3px;max-height:70px;border-radius:6px;background:var(--accent)}
+.weekbars i{width:100%;max-width:26px;min-height:3px;max-height:70px;border-radius:6px;background:var(--accent)}/* meals */
+form input.macro{flex:1 1 104px;width:0;min-width:0}
+form input[name=items]{flex:1 1 100%}
+select{min-width:0}
+form[data-form=plan] select[name=meal]{flex:1 1 140px}
+.scroll{max-height:240px;overflow-y:auto}
+.plan .chips b{color:var(--accent-soft)}
+.plan .chips button[aria-pressed=true] b{color:var(--accent)}
