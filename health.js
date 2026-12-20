@@ -43,7 +43,7 @@ function points(id, back, until = 0) {
 const chips = (kind, options, chosen) => `<div class="chips">${options.map(([id, name]) => `<button data-${kind}="${id}" aria-pressed="${id === chosen}">${name}</button>`).join('')}</div>`;
 function trendCard() {
   const unit = SERIES.find(s => s[0] === trendId)[2];
-  return card('Trends', `${chips('trend', SERIES, trendId)}${chips('range', RANGES, trendDays)}${chart(points(trendId, trendDays), unit)}`);
+  return card('Trends', `${chips('trend', SERIES, trendId)}${chips('range', RANGES, trendDays)}${chart(points(trendId, trendDays), unit)}`, 'trends');
 }
 function baselineCard() {
   const average = ps => ps.reduce((s, p) => s + p.y, 0) / ps.length;
@@ -56,6 +56,34 @@ function baselineCard() {
     return `<div class="row"><span class="grow">${name}<br><span class="muted">usually ${show(before, unit)}</span></span><span class="versus"><strong>${show(now, unit)}</strong><span class="muted">${same ? 'about the same' : show(Math.abs(diff), unit) + (diff > 0 ? ' higher' : ' lower')}</span></span></div>`;
   }).join('');
   return card('This week against your usual', rows || empty('Appears once you have entries this week and at least three from the two months before.'));
+}
+
+// ---- Today's headline and activity ----
+const PHASE_NAMES = ['Volume', 'Specific strength', 'Absolute strength', 'Bar speed and eccentrics', 'Speed and elasticity', 'Peak and taper'];
+const stripes = (total, filled, now) => `<div class="stripes">${Array.from({ length: total }, (_, i) => `<i class="${i === now ? 'now' : i < filled ? 'on' : ''}"></i>`).join('')}</div>`;
+function hero(date) {
+  const ms = metrics(), done = ms.filter(m => met(m, date)).length;
+  const water = ms.find(m => m.id === 'water');
+  const columns = ms.filter(m => ['water', 'protein', 'calories'].includes(m.id) && m.target).map(m => {
+    const v = dayVal(date, m.id), share = Math.min(1, v / m.target);
+    return `<div class="col"><span class="figure">${v} ${m.unit}</span><span class="label"><strong>${Math.round(share * 100)}%</strong> ${m.name}</span>${stripes(16, Math.round(share * 16))}</div>`;
+  });
+  const week = programmeWeek(get('cfg|start'), date);
+  if (week >= 1 && week <= 24) columns.push(`<div class="col block"><span class="figure">Week ${week} of 24</span><span class="label">${PHASE_NAMES[Math.floor((week - 1) / 4)]}</span>${stripes(24, week - 1, week - 1)}</div>`);
+  return `<section class="hero" aria-label="Today at a glance"><div class="total"><p>Targets met today</p><strong>${done}<span> of ${ms.length}</span></strong>
+    <p>Streak: <b>${streak()} days</b></p><div class="btns">${water ? `<button class="primary" data-add="day|${date}|water" data-n="${water.quick[0]}">+${water.quick[0]} ml water</button>` : ''}<button class="primary" data-tab="gym">Open gym</button></div></div>
+    <div class="columns">${columns.join('')}</div></section>`;
+}
+// Last six weeks, a column for each weekday.
+function activityCard() {
+  const now = new Date(), start = addDays(now, -((now.getDay() + 6) % 7) - 35);
+  let cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('');
+  for (let i = 0; i < 42; i++) {
+    const date = iso(addDays(start, i)), share = dayShare(date);
+    const level = share === null ? 0 : share >= 1 ? 4 : share >= 0.66 ? 3 : share >= 0.33 ? 2 : 1;
+    cells += `<i class="l${level} ${date > today() ? 'future' : ''}" title="${nice(date)}${share === null ? '' : ': ' + Math.round(share * 100) + '%'}"></i>`;
+  }
+  return card('Activity', `<div class="week-grid" role="img" aria-label="Targets met each day over the last 6 weeks">${cells}</div><p class="legend">Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More</p>`, 'activity');
 }
 
 // ---- Apple Health paste ----

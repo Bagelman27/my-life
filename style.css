@@ -1,16 +1,11 @@
-/* Calm grouped lists, one loud thing: the 24-week block and what is due next.
-   Navy and amber carry over from the jump tracker so the two halves read as one app. */
+/* Black canvas, dark cards, purple with a lime second colour. Always dark, like the reference. */
 :root{
-  --bg:#e9edf4;--panel:#fff;--fill:#eef1f7;--ink:#101b33;--muted:#4e5a73;--line:#dbe0ea;
-  --accent:#f2a900;--accent-ink:#101b33;--soft:#fdf0cc;--good:#17704a;--on-good:#fff;--bad:#b42318;
-  --bar:rgba(255,255,255,.78);color-scheme:light;
-  --display:"Avenir Next Condensed","Bahnschrift","Roboto Condensed",system-ui,sans-serif;
+  --bg:#000;--panel:#19191c;--fill:#27272b;--ink:#fafafa;--muted:#a3a3ad;--line:#2f2f35;
+  --accent:#7c3aed;--accent-soft:#a78bfa;--accent-ink:#fff;--soft:#2b1f55;--lime:#c6f432;--good:#c6f432;--on-good:#14170a;--bad:#ff7a70;
+  --bar:rgba(22,22,25,.82);color-scheme:dark;
+  --display:system-ui,-apple-system,"Segoe UI",sans-serif;
   --ease:cubic-bezier(.22,1,.36,1);
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#0a1020;--panel:#141d33;--fill:#1e2942;--ink:#eef1f8;--muted:#a3aec6;--line:#27334f;
-  --accent:#f7bb33;--soft:#3b3116;--good:#55cf95;--on-good:#08131f;--bad:#ff8077;
-  --bar:rgba(16,23,42,.76);color-scheme:dark}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -134,7 +129,7 @@ i.todo{background:var(--accent)}
 #gym{width:100%;border:0;border-radius:18px;height:calc(100vh - 170px);height:calc(100dvh - 170px - env(safe-area-inset-bottom))}
 
 @media (min-width:800px){
-  #nav{top:0;right:auto;width:200px;display:flex;flex-direction:column;gap:2px;padding:18px 10px;border-top:0;border-right:1px solid var(--line)}
+  #nav{top:0;right:auto;width:200px;display:flex;flex-direction:column;gap:2px;padding:18px 10px;border-top:0;}
   #nav button{flex-direction:row;justify-content:flex-start;gap:12px;padding:0 12px;font-size:.92rem;min-height:44px}
   #nav button svg{width:22px;height:22px}
   #nav button[aria-current=page]{background:var(--fill)}
@@ -276,3 +271,77 @@ a.row.area-calendar>svg:first-child{color:#2f74d0}
   .cols{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr)}
   .split{grid-template-columns:minmax(0,1fr) 340px}
 }
+
+/* ===== the reference look ===== */
+h1{font-weight:400;letter-spacing:-.02em}
+h1 span{color:var(--muted)}
+.group>h2{font-weight:500;letter-spacing:-.01em}
+.panel{border-radius:16px}
+button,.btn{border-radius:999px}
+button.primary{background:#fff;color:#000}
+.cell,.tiles .row,.opt{border-radius:12px}
+.cell{border-radius:10px}
+.big,.count,.versus strong,.gauge strong{font-weight:500}
+.chips button[aria-pressed=true]{background:#fff;color:#000}
+i.todo{background:var(--accent-soft)}
+.cell i.todo,.cell i.due{color:#14101c}
+
+.hero{margin:0 2px 20px}
+.total p{margin:0;color:var(--muted);font-size:.9rem}
+.total>strong{display:block;font-size:3.2rem;font-weight:600;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.total>strong span{color:var(--muted);font-weight:500}
+.total b{color:var(--lime);font-weight:600}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin-top:16px}
+.col{display:flex;flex-direction:column;min-width:0;border-left:1px solid var(--line);padding-left:10px}
+.col .figure{font-size:1.15rem;font-variant-numeric:tabular-nums}
+.col .label{color:var(--muted);font-size:.82rem;margin:2px 0 8px}
+.col .label strong{color:var(--ink)}
+.stripes{display:flex;gap:3px;height:34px;margin-top:auto}
+.stripes i{flex:1;max-width:9px;border-radius:9px;background:var(--soft)}
+.stripes i.on{background:var(--accent)}
+.stripes i.now{background:var(--lime)}
+
+.week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:8px 0}
+.week-grid span{text-align:center;font-size:.72rem;color:var(--muted)}
+.week-grid i,.legend i,.heat i{border-radius:6px;background:var(--soft)}
+.week-grid i{height:26px}
+.week-grid i.future{visibility:hidden}
+.legend{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin:0 0 4px;font-size:.72rem;color:var(--muted)}
+.legend i{width:12px;height:12px;border-radius:3px}
+.week-grid i.l0,.legend i.l0,.heat i.l0{background:var(--fill)}
+.week-grid i.l1,.legend i.l1,.heat i.l1{background:#2f2257}
+.week-grid i.l2,.legend i.l2,.heat i.l2{background:#4c2d99}
+.week-grid i.l3,.legend i.l3,.heat i.l3{background:#7c3aed}
+.week-grid i.l4,.legend i.l4,.heat i.l4{background:#b49cf7}
+
+@media (max-width:799px){
+  #nav{left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));padding:5px;border:1px solid var(--line);border-radius:22px}
+  #nav button[aria-current=page]{background:#fff;color:#000;border-radius:16px}
+  #nav button[aria-current=page]::after{display:none}
+  #view{display:flex;flex-direction:column}
+  .board,.cols,.cols>div{display:contents}
+  .hero{order:0}
+  .board .group,.cols .group{order:4}
+  .board .due{order:1}.cols .onday{order:2}.cols .day{order:3}.cols .todos{order:5}
+  .board .trends{order:6}.board .activity{order:7}.cols .also{order:8}
+  .total>strong{font-size:2.6rem}
+  .stripes{height:26px}
+  h1 span{font-size:.62em}
+}
+@media (min-width:800px){
+  #nav{left:0;right:0;bottom:auto;width:auto;flex-direction:row;justify-content:center;align-items:center;gap:6px;padding:14px 16px;border:0;background:rgba(0,0,0,.86)}
+  #nav button{background:var(--panel);border-radius:999px;justify-content:center;padding:0 16px;min-height:38px;gap:8px}
+  #nav button svg{display:none}
+  #nav button[aria-current=page]{background:#fff;color:#000}
+  #page{margin:0 auto;padding:86px 28px 32px}
+  h1{font-size:2.2rem}
+  .hero{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2.4fr);gap:28px;align-items:end}
+  .columns{grid-template-columns:repeat(4,minmax(0,1fr));margin:0;position:relative}
+  .col{min-height:128px}
+  .board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:stretch}
+  .board>.group{display:flex;flex-direction:column}
+  .board>.group>.panel{flex:1}
+  #gym{height:calc(100vh - 150px)}
+}
+@media (min-width:1100px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}}
+button.tick:not(.on){box-shadow:inset 0 0 0 2px #5b5b66}

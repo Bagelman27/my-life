@@ -96,7 +96,7 @@ function chart(points, unit) {
   const ys = points.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
   const t0 = fromIso(points[0].x), t1 = fromIso(points[points.length - 1].x) - t0 || 1;
   const xy = points.map(p => `${(8 + (fromIso(p.x) - t0) / t1 * 304).toFixed(1)},${(92 - (p.y - lo) / span * 76).toFixed(1)}`);
-  return `<svg viewBox="0 0 320 112" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><polyline points="${xy.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="3"/>${(points.length > 45 ? [] : xy).map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
+  return `<svg viewBox="0 0 320 112" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--lime)" stop-opacity=".28"/><stop offset="1" stop-color="var(--lime)" stop-opacity="0"/></linearGradient></defs><polygon points="${xy[0].split(',')[0]},96 ${xy.join(' ')} ${xy[xy.length - 1].split(',')[0]},96" fill="url(#area)"/><polyline points="${xy.join(' ')}" fill="none" stroke="var(--lime)" stroke-width="2" stroke-linejoin="round"/>${(points.length > 45 ? [] : xy).map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
     <g fill="var(--muted)" font-size="10"><text x="8" y="10">${hi} ${unit}</text><text x="8" y="108">${lo} ${unit}</text><text x="312" y="108" text-anchor="end">latest ${ys[ys.length - 1]}</text></g></svg>`;
 }
 
@@ -278,13 +278,6 @@ function pokerView() {
 }
 
 // ---- Today ----
-const PHASE_NAMES = ['Volume', 'Specific strength', 'Absolute strength', 'Bar speed and eccentrics', 'Speed and elasticity', 'Peak and taper'];
-function blockStrip(date) {
-  const week = programmeWeek(get('cfg|start'), date);
-  if (!week || week < 1 || week > 24) return '';
-  const weeks = [0, 1, 2, 3, 4, 5].map(p => `<span>${[1, 2, 3, 4].map(j => { const n = p * 4 + j; return `<i class="${n < week ? 'past' : n === week ? 'now' : ''}"></i>`; }).join('')}</span>`).join('');
-  return `<div class="block" role="img" aria-label="Jump block, week ${week} of 24"><p><strong>Week ${week} of 24</strong><span>${PHASE_NAMES[Math.floor((week - 1) / 4)]}</span></p><div class="weeks">${weeks}</div></div>`;
-}
 function daysUntil(date) { return Math.round((fromIso(date) - fromIso(today())) / 86400000); }
 function nextUp() {
   const open = tasks().filter(t => !t.done).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
@@ -300,8 +293,8 @@ const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">
 const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 function todayView() {
   const d = today(), ev = events(d, d), open = todos().filter(t => !t.done);
-  return `${blockStrip(d)}<div class="cols">
-    <div>${nextUp()}${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
+  return `${hero(d)}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
+    <div>${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
     ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
     ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
     <div>${card('Health', checklist(d), 'day')}</div>
@@ -377,7 +370,8 @@ function render() {
     const here = id === 'more' ? current === 'more' : id === tab;
     return `<button class="${cls}" data-tab="${id}" ${here ? 'aria-current="page"' : ''}>${ic(id)}${name}</button>`;
   }).join('');
-  $('#title').textContent = tab === 'today' ? fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' }) : tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];
+  if (tab === 'today') $('#title').innerHTML = `Welcome back <span>${fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
+  else $('#title').textContent = tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];
   $('#gym').hidden = tab !== 'gym';
   $('#view').hidden = tab === 'gym';
   if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); foldForms(); }
