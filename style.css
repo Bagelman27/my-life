@@ -411,4 +411,12 @@ svg[data-points],.weekbars [title],.week-grid [title],.heat [title]{cursor:point
   #view[data-tab=today] .cols>div:nth-child(3){order:2}
   #view[data-tab=today] .cols>div>.group:last-child{flex:1;display:flex;flex-direction:column}
   #view[data-tab=today] .cols>div>.group:last-child>.panel{flex:1}
+}/* stepper, tab badge, drag handle */
+.builder button.step{width:36px;min-height:36px;padding:0;flex:none}
+#nav button{position:relative}
+.badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:var(--on-good);font:700 .68rem/18px system-ui,sans-serif}
+@media (min-width:800px){.badge{position:static}}
+@media (max-width:799px){
+  #quick .sheet-head{position:relative;padding-top:10px;touch-action:none;cursor:grab}
+  #quick .sheet-head::before{content:"";position:absolute;top:-6px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:var(--line)}
 }

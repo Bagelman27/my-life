@@ -108,6 +108,13 @@ select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(-
 #rest[hidden]{display:none}
 #rest span{flex:1;font-weight:700;font-variant-numeric:tabular-nums}
 #rest button{min-height:40px;padding:0 12px;border:0;border-radius:999px;background:#14170a;color:#fafafa;font:inherit}
+button.n{min-height:34px;width:100%;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer;font-family:inherit}
+#stepper{position:fixed;left:8px;right:8px;bottom:8px;z-index:60;padding:10px 12px;border:1px solid var(--line);border-radius:20px;background:#19191c;color:#fafafa;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.st-head{display:flex;justify-content:space-between;align-items:center}
+.st-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.st-row span{flex:1;text-align:center;font-weight:700;font-size:1.2rem;font-variant-numeric:tabular-nums}
+#stepper button{min-width:64px;min-height:44px;border:0;border-radius:999px;background:#27272b;color:#fafafa;font:inherit;cursor:pointer}
+#stepper .st-row button{font-size:1.4rem}
 </style>
 </head>
 <body>
@@ -487,7 +494,7 @@ function exHTML(w, k, ex) {
   for (let i = 0; i < ex.sets; i++) {
     const s = log[i] || { w: '', r: '', d: false };
     if (!s.d) complete = false;
-    rows += `<div class="row ${one ? 'one' : ''}"><span class="n">${i + 1}</span>` +
+    rows += `<div class="row ${one ? 'one' : ''}"><button class="n" data-adjust="${key}" data-i="${i}" data-n="${ex.sets}" aria-label="Adjust ${esc(ex.name)} set ${i + 1}">${i + 1}</button>` +
       fields.map((f, fi) => {
         const ph = f === 'r' ? repTop(ex, i) : (ex.unit === 's' ? ex.reps : (h && h.per ? h.per[i] : h && h.kg != null ? h.kg : ''));
         return `<input inputmode="decimal" data-k="${key}" data-n="${ex.sets}" data-i="${i}" data-f="${f}" ${fi === fields.length - 1 ? 'data-last="1"' : ''} value="${esc(s[f])}" placeholder="${esc(ph)}" aria-label="${esc(ex.name)} set ${i + 1} ${cols[fi]}">`;
@@ -817,6 +824,50 @@ function startRest() {
   clearInterval(restTick); restTick = setInterval(drawRest, 250); drawRest();
 }
 function stopRest() { clearInterval(restTick); restEnd = 0; restBar().hidden = true; }
+
+// stepper: tap a set number to change its figures with - and +, no keyboard needed
+const STEPS = { kg: 2.5, cm: 2.5, reps: 1, sec: 5 };
+let stepping = null;
+function closeStepper() {
+  const bar = document.getElementById('stepper');
+  if (bar) bar.remove();
+  stepping = null;
+}
+function openStepper(d) {
+  const id = d.adjust + '|' + d.i;
+  if (stepping === id) return closeStepper();
+  closeStepper();
+  const inputs = () => [...document.querySelectorAll(`input[data-k="${d.adjust}"][data-i="${d.i}"]`)];
+  const bar = document.createElement('div');
+  bar.id = 'stepper';
+  const name = input => input.getAttribute('aria-label').split(' ').pop();
+  bar.innerHTML = `<div class="st-head"><strong>Set ${+d.i + 1}</strong><button data-by="0">Done</button></div>` +
+    inputs().map(input => `<div class="st-row"><button data-f="${input.dataset.f}" data-by="-1" aria-label="Less ${name(input)}">&minus;</button><span data-show="${input.dataset.f}"></span><button data-f="${input.dataset.f}" data-by="1" aria-label="More ${name(input)}">+</button></div>`).join('');
+  const show = () => inputs().forEach(input => {
+    bar.querySelector(`[data-show="${input.dataset.f}"]`).textContent = `${input.value || input.placeholder || 0} ${name(input)}`;
+  });
+  bar.addEventListener('click', e => {
+    e.stopPropagation();
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.by === '0') return closeStepper();
+    const input = inputs().find(x => x.dataset.f === b.dataset.f);
+    // an empty box starts from the suggested figure shown in grey
+    const from = parseFloat(input.value || input.placeholder) || 0;
+    const next = Math.max(0, Math.round((from + +b.dataset.by * STEPS[name(input)]) * 100) / 100);
+    input.value = next;
+    ensureLog(d.adjust, +d.n)[+d.i][input.dataset.f] = String(next);
+    save(); show();
+  });
+  document.body.append(bar);
+  stepping = id;
+  show();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-adjust]');
+  if (t) openStepper(t.dataset);
+  else if (e.target.closest('[data-day],[data-week],[data-tab]')) closeStepper();
+});
 
 // dashboard bridge: lets the dashboard read today's session and set the week
 window.gymToday = (week, day) => {

@@ -50,6 +50,7 @@ function foodBuilder() {
   } else {
     const chosen = basket.map((p, i) => `<div class="row"><span class="grow">${esc(p.row[0])}</span>
       <input class="grams" type="number" min="0" max="5000" step="any" inputmode="decimal" value="${p.grams || ''}" placeholder="g" data-grams="${i}" aria-label="Grams of ${esc(p.row[0])}">
+      <button type="button" class="step" data-gram="${i}" data-by="-10" aria-label="10 g less ${esc(p.row[0])}">&minus;</button><button type="button" class="step" data-gram="${i}" data-by="10" aria-label="10 g more ${esc(p.row[0])}">+</button>
       ${removeButton('data-unpick', i, p.row[0])}</div>`).join('');
     inner = `<input type="search" data-foodq="1" value="${esc(foodQuery)}" placeholder="Search a food, such as egg boiled" aria-label="Search foods">
       <div id="food-results">${foodResults()}</div>
@@ -93,6 +94,7 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   let message = '';
   if (d.pick) { basket.push({ row: foods[+d.pick], grams: get('cfg|grams', {})[foods[+d.pick][0]] || 0 }); foodQuery = ''; }
+  else if (d.gram) basket[+d.gram].grams = Math.min(5000, Math.max(0, basket[+d.gram].grams + +d.by));
   else if (d.unpick) basket.splice(+d.unpick, 1);
   else if (d.build) message = buildMeal(d.build === 'eat');
   else return;

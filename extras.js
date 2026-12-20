@@ -63,3 +63,24 @@ document.addEventListener('click', e => {
   if (sheet().open && (d.closequick || d.newmeal || d.eat || d.add)) sheet().close();
 });
 document.addEventListener('submit', () => { if (sheet().open) sheet().close(); });
+
+// Drag the sheet down by its top to close it (phone layout only).
+let pull = null;
+document.addEventListener('pointerdown', e => {
+  if (e.target.closest('#quick .sheet-head') && !e.target.closest('button') && matchMedia('(max-width: 799px)').matches) {
+    pull = { y: e.clientY, by: 0 };
+  }
+});
+document.addEventListener('pointermove', e => {
+  if (!pull) return;
+  pull.by = Math.max(0, e.clientY - pull.y);
+  sheet().style.transform = `translateY(${pull.by}px)`;
+});
+function endPull(close) {
+  if (!pull) return;
+  if (close && pull.by > 90) sheet().close();
+  pull = null;
+  sheet().style.transform = '';
+}
+document.addEventListener('pointerup', () => endPull(true));
+document.addEventListener('pointercancel', () => endPull(false));
