@@ -267,19 +267,33 @@ const status = t => { $('#status').textContent = t; };
 function reloadGym() { $('#gym').contentWindow.location.reload(); }
 
 // ---- Sync scheduling ----
-let timer = null;
-onChange = () => { status(auth() ? 'Saved. Syncing soon' : 'Saved on this device'); clearTimeout(timer); timer = setTimeout(doSync, 3000); };
+// Sends a second after any change, when leaving the app, and checks for the other device's changes
+// every 30 seconds while open. A change made while a sync is running gets its own run afterwards.
+let timer = null, running = false, again = false;
+function schedule(ms) { clearTimeout(timer); timer = setTimeout(doSync, ms); }
+onChange = () => { status(auth() ? 'Saved. Syncing soon' : 'Saved on this device'); schedule(1000); };
 async function doSync() {
+  clearTimeout(timer); timer = null;
   if (!auth()) return;
   if (!navigator.onLine) return status('Offline. Will sync later.');
+  if (running) { again = true; return; }
+  running = true;
   try {
     const r = await sync();
     status('Synced ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
     if (r.gymChanged) reloadGym();
     const busy = document.activeElement && document.activeElement.matches('input,textarea,select');
     if ((r.pulled || r.gymChanged) && !busy) render();
-  } catch (e) { status('Sync failed: ' + e.message); }
+  } catch (e) {
+    status('Sync failed: ' + e.message);
+    schedule(15000);
+  } finally {
+    running = false;
+    if (again) { again = false; schedule(300); }
+  }
 }
+setInterval(() => { if (document.visibilityState === 'visible' && !running) doSync(); }, 30000);
+window.addEventListener('pagehide', () => { if (timer) doSync(); });
 
 // ---- Events ----
 async function saveFile(name, text) {
@@ -397,7 +411,7 @@ document.addEventListener('submit', async e => {
 window.addEventListener('hashchange', () => { tab = location.hash.slice(1); render(); window.scrollTo(0, 0); });
 window.addEventListener('storage', e => { if (e.key === GYM_KEY && captureGym()) onChange(); });
 window.addEventListener('online', doSync);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); doSync().then(() => refreshMinerva()); } else { captureGym(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); doSync().then(() => refreshMinerva()); } else { if (captureGym() || timer) doSync(); } });
 $('#gym').addEventListener('load', () => { gymShown = ''; captureGym(); if (tab === 'today' || tab === 'gym') render(); });
 
 // First run: a few starting links, with u = 1 so anything from another device wins.
