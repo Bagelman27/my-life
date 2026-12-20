@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14213D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jump block">
+<title>24-week jump block tracker</title>
+<style>
+:root{--bg:#EDF0F3;--surface:#fff;--ink:#14213D;--muted:#5B6780;--line:#CDD4DE;--accent:#F2A900;--accent-soft:#FFF1C7;--good:#1F7A4D;--on-good:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1726;--surface:#16223A;--ink:#E7ECF3;--muted:#93A0B8;--line:#2A3A57;--accent:#F5B82E;--accent-soft:#3A3217;--good:#4CC38A;--on-good:#0E1726;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:0 auto;padding:16px 14px 64px}
+.cond{font-family:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-stretch:condensed}
+h1{font-size:1.05rem;margin:0;font-weight:700;color:var(--muted)}
+.weekbar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}
+.wk{display:flex;align-items:baseline;gap:8px}
+.wk .num{font-size:2.8rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.wk .of{color:var(--muted);font-weight:600}
+.steps{display:flex;gap:8px}
+.step{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:1.3rem;cursor:pointer}
+.step:disabled{opacity:.35}
+.clock{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.ph{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.seg{height:24px;border:0;border-radius:3px;background:var(--line);padding:0;cursor:pointer;position:relative}
+.seg.past{background:var(--ink);opacity:.5}
+.seg.now{background:var(--accent)}
+.seg.dl::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--bg)}
+.phase{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--muted);font-size:.92rem;margin:8px 0 14px}
+.chip{background:var(--accent-soft);color:var(--ink);border-radius:999px;padding:2px 10px;font-size:.84rem;font-weight:600;white-space:nowrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 -14px 14px;padding:0 14px 2px}
+.tab{flex:0 0 auto;min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:.95rem;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab .ok{color:var(--good);margin-left:4px}
+.tab[aria-selected=true] .ok{color:var(--accent)}
+.stitle{font-size:1.5rem;font-weight:800;margin:0 0 2px}
+.intro{color:var(--muted);margin:0 0 12px;font-size:.92rem}
+.ex{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.ex.complete{border-color:var(--good);box-shadow:inset 3px 0 0 var(--good)}
+.exhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.exname{background:none;border:0;padding:0;color:var(--ink);text-align:left;font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer;text-decoration:underline dotted var(--line);text-underline-offset:4px}
+.rx{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.1rem;white-space:nowrap}
+.sub{color:var(--muted);font-size:.86rem;margin:2px 0 0}
+.why{display:block;color:var(--muted);margin-top:2px}
+.hint strong{font-variant-numeric:tabular-nums}
+.hint{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);border-radius:8px;padding:6px 8px;margin:8px 0 0;font-size:.86rem}
+.fill{border:0;background:var(--ink);color:var(--bg);border-radius:6px;padding:7px 10px;font-weight:600;font-size:.82rem;white-space:nowrap;cursor:pointer}
+.sets{display:grid;gap:6px;margin-top:10px}
+.row{display:grid;grid-template-columns:2rem 1fr 1fr 44px;gap:6px;align-items:center}
+.row.one{grid-template-columns:2rem 1fr 44px}
+.n{color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+.colh{color:var(--muted);font-size:.78rem}
+input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-height:42px;font-variant-numeric:tabular-nums}
+input::placeholder{color:var(--muted);opacity:.7}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tk{width:44px;height:42px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:1.1rem;cursor:pointer}
+.tk.on{background:var(--good);border-color:var(--good);color:var(--on-good)}
+.hist{margin-top:8px;font-size:.86rem;color:var(--muted);font-variant-numeric:tabular-nums;border-top:1px solid var(--line);padding-top:6px}
+.hist div{padding:2px 0}
+.notes label{display:block;font-weight:600;margin:16px 0 6px}
+textarea{min-height:80px;resize:vertical}
+.foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px;align-items:center}
+.btn{min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;cursor:pointer}
+.btn.arm{background:#B42318;border-color:#B42318;color:#fff}
+.status{color:var(--muted);font-size:.85rem;margin-left:auto}
+.export textarea{min-height:140px;font-size:.8rem;margin-top:10px}
+.tcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.tcard h3{margin:0 0 8px;font-size:1.1rem}
+.tfields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tfields label{font-size:.82rem;color:var(--muted);display:grid;gap:4px}
+.delta{color:var(--good);font-weight:700}
+.loading{color:var(--muted)}
+.filebtn{display:inline-flex;align-items:center}
+main{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(64px,env(safe-area-inset-bottom))}
+.altbar{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:.9rem}
+.altbar.on{background:var(--accent-soft);border-color:var(--accent)}
+.switch{flex:0 0 auto;width:52px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--bg);position:relative;cursor:pointer;padding:0}
+.switch span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s}
+.switch[aria-checked=true]{background:var(--ink);border-color:var(--ink)}
+.switch[aria-checked=true] span{transform:translateX(22px);background:var(--accent)}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.btn.small{min-height:36px;padding:0 12px;font-size:.88rem}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rm{margin-left:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:4px 8px;font-size:.78rem;font-weight:600;cursor:pointer;vertical-align:middle}
+.editbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);border-radius:10px;padding:8px 10px;margin-bottom:12px;font-size:.88rem}
+.seg2{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg2 button{border:0;background:var(--surface);color:var(--ink);padding:7px 10px;font:inherit;font-size:.84rem;font-weight:600;cursor:pointer}
+.seg2 button.on{background:var(--ink);color:var(--bg)}
+.removed{margin:4px 0 10px}
+.rrow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.addform{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:12px;margin-top:6px}
+.addform .full{grid-column:1/-1}
+.addform label{display:grid;gap:4px;font-size:.82rem;color:var(--muted)}
+.addtitle{grid-column:1/-1;margin:0;font-weight:700}
+select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px;width:100%}
+.nrow{display:grid;grid-template-columns:2.6rem repeat(4,1fr);gap:6px;align-items:center;justify-items:center}
+.nrow .n{justify-self:start;line-height:1.1}
+.nh{font-size:.7rem;text-align:center;overflow-wrap:anywhere;line-height:1.1}
+.nrow .tk{width:100%;max-width:44px}
+.nrow small{color:var(--muted);font-size:.72rem}
+.skip{color:var(--muted)}
+.exname.plain{text-decoration:none;cursor:default}
+.cnt{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.tab[aria-selected=true] .cnt{color:var(--bg);opacity:.75}
+</style>
+</head>
+<body>
+<main id="app"><p class="loading">Loading your logs…</p></main>
+<script>
+const KEY = 'jump-tracker:v1';
+const DL = [4, 8, 12, 16, 20];
+const PHASES = ['Volume', 'Specific strength', 'Absolute strength', 'Bar speed + eccentrics', 'Speed + elasticity', 'Peak + taper'];
+const DAY = { mon: 'Mon', tue: 'Tue', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
+const phaseIdx = w => Math.floor((w - 1) / 4);
+
+let state = { week: 1, tab: null, logs: {}, notes: {}, nightly: {}, alt: false, customNight: [], custom: { added: [], removed: [] }, tests: { w0: {}, w12: {}, w24: {} } };
+let ui = { open: new Set(), showExport: false, resetArmed: false, status: '', edit: false, scope: 'phase' };
+
+function E(name, sets, reps, o = {}) {
+  const unit = o.unit || 'kg';
+  return { name, sets, reps, target: o.target || '', note: o.note || '', unit, start: null, inc: ('inc' in o) ? o.inc : (unit === 'kg' ? 2.5 : null) };
+}
+
+// Upper body: 2 sets of 6–8
+// Order: chest, triceps, shoulders, chest, triceps, shoulders, then back, biceps, back, biceps
+const PUSH = () => [
+  E('Bench press', 2, '6–8', {}), E('Triceps pushdowns', 2, '6–8', {}),
+  E('Seated dumbbell overhead press', 2, '6–8', { inc: 2 }),
+  E('Incline chest press (machine)', 2, '6–8', {}), E('Single-arm triceps pushdown', 2, '6–8', { note: 'Each arm' }),
+  E('Cable lateral raises', 2, '6–8', {})];
+const PULL = () => [
+  E('Lat pulldown', 2, '6–8', {}), E('Cable curls', 2, '6–8', {}),
+  E('Seated row (machine)', 2, '6–8', {}), E('Cable hammer curls', 2, '6–8', {})];
+const UPPER_DAY = () => [...PUSH(), ...PULL(), deadBugs()];
+const deadBugs = () => E('Weighted dead bugs', 2, '10', {});
+const core = () => [E('Pallof press', 3, '10', { note: 'Each side' }), deadBugs()];
+const rearDelts = n => E('Rear delt flyes', n, '6–8', { inc: 2 });
+const jumps = () => [E('Box jumps', 4, '3', { unit: 'cm', note: 'Log box height. Step down between reps, full rest.' }), E('Approach jumps', 4, '2', { unit: 'cm', note: 'Optional: log touch height' })];
+const SAT_INTRO = 'Jumps first while fresh (15–20 min), then lifts.';
+const UPPER = new Set([...PUSH(), ...PULL()].map(e => e.name).concat('Rear delt flyes'));
+
+function base(w) {
+  const p = phaseIdx(w), n = p <= 2 ? 3 : 2;
+  if (p === 0) {
+    const sq = w === 1 ? [3, '10', '65%'] : w === 2 ? [3, '10', '67.5%'] : [4, '8', '70%'];
+    return {
+      mon: { title: 'Lower strength + push', intro: '', list: [
+        E('Back squat', sq[0], sq[1], { target: sq[2], inc: 5 }), E('Bulgarian split squat', 3, '10', { note: 'Each leg' }), ...PUSH()] },
+      tue: { title: 'Jumps + core', intro: '20 min warm-up (skips, pogos, low hops), then max-effort jumps with full rest. Core after.', list: [
+        E('Box jumps', 5, '3', { unit: 'cm', note: 'Log box height. Step down between reps, full rest.' }),
+        E('Approach jumps', 5, '2', { unit: 'cm', note: 'Optional: log touch height' }), ...core()] },
+      thu: { title: 'Lower power + pull', intro: '', list: [
+        E('Hang power clean', 5, '4', { note: 'Light, technique focus' }), E('Romanian deadlift', 3, '10', { inc: 5 }), E('Leg curls', 3, '10–12'), ...PULL()] },
+      fri: { title: 'Upper body', intro: 'Full upper session. Add weight once both sets hit 8.', list: UPPER_DAY() },
+      sat: { title: 'Lower general + rear delts', intro: '', list: [
+        E('Step-ups', 3, '10', { note: 'Each leg' }), E('Nordic curls', 3, '4', { unit: 'bw' }), E('Hip thrusts', 3, '10', { inc: 5 }),
+        E('Calf raises', 3, '12'), E('Copenhagen plank', 3, '20', { unit: 's', note: 'Each side' }), rearDelts(3)] }
+    };
+  }
+  const tue = (extra = []) => ({ title: 'Upper push + core', intro: 'Game tomorrow: no heavy legs.', list: [...extra, ...PUSH(), ...core()] });
+  const thu = (power, title = 'Lower power + pull') => ({ title, intro: 'Short and fast. Training tomorrow.', list: [...power, ...PULL(), E('Copenhagen plank', n, '20', { unit: 's', note: 'Each side' })] });
+  const satAcc = () => [E('Hip thrusts', n, '8–10', { inc: 5 }), E('Leg curls', n, '10–12'), rearDelts(n)];
+  if (p === 1) {
+    const pc = { 5: '~80%', 6: '~85%', 7: '~90%' }[w] || '~90%';
+    return {
+      tue: tue(),
+      thu: thu([E('Power clean', 5, '3', { target: pc, note: 'Build to ~90% by week 7' }), E('Romanian deadlift', 3, '8', { inc: 5 })]),
+      sat: { title: 'Jumps + main lift', intro: SAT_INTRO, list: [
+        ...jumps(), E('Back squat', 4, '6–8', { target: '80–85%', inc: 5 }), E('Bulgarian split squat', 3, '8', { note: 'Each leg' }),
+        E('Nordic curls', 3, '5', { unit: 'bw' }), E('Calf raises', 3, '10'), ...satAcc()] }
+    };
+  }
+  if (p === 2) {
+    const sq = { 9: [8, '3', '82.5%'], 10: [10, '3', '85%'], 11: [10, '2', '87.5–90%'] }[w] || [10, '2', '87.5–90%'];
+    return {
+      tue: tue(),
+      thu: thu([E('Clean pulls', 5, '3', { target: '105–110% of power clean', inc: 5 }), E('Power clean', 3, '3')]),
+      sat: { title: 'Jumps + absolute strength', intro: SAT_INTRO, list: [
+        ...jumps(), E('Back squat', sq[0], sq[1], { target: sq[2], inc: 5 }), E('Nordic curls', 3, '5', { unit: 'bw' }),
+        E('Calf raises (2 up, 1 down)', 3, '8', { note: 'Each leg' }), ...satAcc()] }
+    };
+  }
+  if (p === 3) {
+    return {
+      tue: tue(),
+      thu: thu([E('Power clean', 4, '3', { target: '80%' }), E('Clean pulls', 3, '3', { target: '100% of power clean', inc: 5 })]),
+      sat: { title: 'Jumps + bar speed', intro: 'Jumps first, then power cleans while you\u2019re fresh.', list: [
+        ...jumps(), E('Power clean', 5, '2', { target: '85–90%', note: 'Move the bar fast' }),
+        E('Eccentric squat', 3, '2', { target: '110–115%', inc: 5, note: 'Spotter and safeties only. Alternative: 3-second lowering squats 4×3 at 80%.' }), ...satAcc()] }
+    };
+  }
+  if (p === 4) {
+    return {
+      tue: tue([E('Med ball chest pass', 4, '4')]),
+      thu: thu([E('Power snatch', 5, '3', { target: '~50% of power clean' }), E('Hang power clean', 4, '3', { target: '60%' })], 'Speed + pull'),
+      sat: { title: 'Elasticity + fast squats', intro: 'Shock work first, low volume, full rest.', list: [
+        E('Box step-offs', 3, '4', { unit: 'cm', note: 'Log box height. Land and stick it.' }),
+        E('Step-up jumps', 3, '4', { unit: 'cm', note: 'Each leg. Log box height.' }), E('Med ball throws', 4, '3'),
+        E('Fast squats', 6, '3', { target: '65–70%', inc: null, note: 'Max speed on the way up' }), E('Slow RDL', 3, '6', { inc: 5 }), ...satAcc()] }
+    };
+  }
+  const easyLower = () => [E('Squat (easy)', 2, '5', { target: '70%', inc: null }), E('Slow RDL', 2, '6', { inc: null }), E('Calf raises', 2, '10', { inc: null })];
+  const [bench, pushdown, ohp] = PUSH(), [pulldown, curl, row] = PULL();
+  const sat = w <= 22
+    ? { title: 'Jump peak', intro: 'Peak jump volume. Full rest between every jump.', list: [
+        E('Approach jumps', 8, '2', { unit: 'cm', note: '6–8 sets. Stop when height drops.' }), E('Box jumps', 3, '3', { unit: 'cm' }), rearDelts(2)] }
+    : { title: 'Taper', intro: w === 24 ? 'Retest your vertical at the end of this week (Tests tab).' : 'Half volume, high intensity.', list: [
+        E('Approach jumps', 4, '2', { unit: 'cm' }), E('Back squat', 5, [5, 4, 3, 2, 1], { target: '75% → 90%', inc: null, note: 'Ramp up each set' }), rearDelts(2)] };
+  return {
+    tue: { title: 'Easy lift + push', intro: 'Keep it light and fast.', list: [...easyLower(), bench, pushdown, ohp] },
+    thu: { title: 'Easy lift + pull', intro: 'Keep it light and fast.', list: [...easyLower(), pulldown, curl, row] },
+    sat
+  };
+}
+
+function raw(w) {
+  const b = base(w);
+  if (phaseIdx(w) === 5) for (const k in b) b[k].list = b[k].list.map(ex => UPPER.has(ex.name) ? { ...ex, inc: null } : ex);
+  return b;
+}
+
+function getSessionsBase(w) {
+  if (DL.includes(w)) {
+    const base = raw(w - 1);
+    for (const k in base) {
+      base[k].intro = 'Deload: same weights as last week, half the sets.';
+      base[k].list = base[k].list.map(ex => ({ ...ex, sets: Math.ceil(ex.sets / 2) }));
+    }
+    return base;
+  }
+  const s = raw(w);
+  if (w >= 23) ['tue', 'thu'].forEach(k => {
+    s[k].intro = 'Taper: half volume, keep it easy.';
+    s[k].list = s[k].list.map(ex => ({ ...ex, sets: Math.max(1, Math.ceil(ex.sets / 2)) }));
+  });
+  return s;
+}
+
+// Personal settings (starting weights, exercise swaps) come from private synced data, never from this file.
+const PRIVATE = (() => { try { return JSON.parse(localStorage.getItem('life:v1'))['private|gym'].v || {}; } catch (e) { return {}; } })();
+function swapped(ex) {
+  const t = (PRIVATE.swaps || {})[ex.name];
+  if (!t) return ex;
+  const unit = t.unit || ex.unit;
+  return { ...ex, name: t.name, unit, reps: t.reps || ex.reps, note: t.note ?? ex.note, target: '', start: null,
+    inc: unit === 'kg' ? (ex.inc ?? 2.5) : null };
+}
+
+// Your edits: added exercises and removals, each covering a range of weeks
+const inRange = (r, w) => r.from <= w && w <= r.to;
+const phaseEnd = w => phaseIdx(w) * 4 + 4;
+const scopeEnd = w => ui.scope === 'week' ? w : phaseEnd(w);
+function getSessions(w) {
+  const ss = getSessionsBase(w), c = state.custom || { added: [], removed: [] };
+  for (const a of c.added) {
+    if (!inRange(a, w) || !ss[a.day] || ss[a.day].list.some(x => x.name === a.name)) continue;
+    const halve = DL.includes(w) || (w >= 23 && (a.day === 'tue' || a.day === 'thu'));
+    ss[a.day].list.push({ ...E(a.name, halve ? Math.ceil(a.sets / 2) : a.sets, a.reps, { unit: a.unit }), custom: true });
+  }
+  for (const r of c.removed) if (inRange(r, w) && ss[r.day]) ss[r.day].list = ss[r.day].list.filter(x => x.name !== r.name);
+  if (state.alt) for (const k in ss) ss[k].list = ss[k].list.map(swapped);
+  return ss;
+}
+function removedHere(w, day) {
+  return [...new Set((state.custom.removed || []).filter(r => r.day === day && inRange(r, w)).map(r => r.name))];
+}
+function cutRanges(list, match, w) {
+  const out = [];
+  for (const r of list) {
+    if (!match(r) || !inRange(r, w)) { out.push(r); continue; }
+    const end = scopeEnd(w);
+    if (w - 1 >= r.from) out.push({ ...r, to: w - 1 });
+    if (r.to >= end + 1) out.push({ ...r, from: end + 1 });
+  }
+  return out;
+}
+
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const repTop = (ex, i) => Array.isArray(ex.reps) ? (ex.reps[i] ?? ex.reps[ex.reps.length - 1]) : (n => n ? +n[n.length - 1] : 0)(String(ex.reps).match(/\d+/g));
+const filledSets = log => (log || []).filter(s => s && (s.w !== '' || s.r !== ''));
+const FIELDS = { kg: ['w', 'r'], cm: ['w', 'r'], s: ['w'], bw: ['r'] };
+const COLS = { kg: ['kg', 'reps'], cm: ['cm', 'reps'], s: ['sec'], bw: ['reps'] };
+
+function rxLabel(ex) {
+  if (Array.isArray(ex.reps)) return ex.reps.join('-');
+  return `${ex.sets} × ${ex.reps}${ex.unit === 's' ? 's' : ''}`;
+}
+
+function fmtLog(log, unit) {
+  const f = filledSets(log);
+  if (!f.length) return '';
+  if (unit === 's') return f.map(s => (s.w || '–') + 's').join(', ');
+  if (unit === 'bw') return f.map(s => s.r || '–').join(', ') + ' reps';
+  const ws = [...new Set(f.map(s => s.w))];
+  if (ws.length === 1) return `${ws[0] || '–'} ${unit} × ${f.map(s => s.r || '–').join(', ')}`;
+  return f.map(s => `${s.w || '–'}×${s.r || '–'}`).join(', ') + ' ' + unit;
+}
+
+function entriesFor(name, fromW, toW, step) {
+  const out = [];
+  for (let w = fromW; step > 0 ? w <= toW : w >= toW; w += step) {
+    const ss = getSessions(w);
+    for (const k in ss) {
+      const ex = ss[k].list.find(x => x.name === name);
+      if (!ex) continue;
+      const log = state.logs[`${w}|${k}|${slug(name)}`];
+      if (filledSets(log).length) out.push({ w, k, ex, log });
+    }
+  }
+  return out;
+}
+
+const ALIAS = { 'Weighted pull-ups': ['Pull-ups'] };
+const MAIN = { squat: 'Back squat', bench: 'Bench press', clean: 'Power clean' };
+const e1rm = (kg, r) => kg * (1 + r / 30);
+const stepOf = ex => ex.inc === 2 ? 2 : 2.5;
+const rnd = (x, st) => +(Math.round(x / st) * st).toFixed(2);
+const repBottom = (ex, i) => Array.isArray(ex.reps) ? repTop(ex, i) : (n => n ? +n[0] : 0)(String(ex.reps).match(/\d+/g));
+
+function lastEntry(w, name, skipDeload) {
+  for (const nm of [name, ...(ALIAS[name] || [])]) {
+    const list = entriesFor(nm, w - 1, 1, -1).filter(e => !skipDeload || !DL.includes(e.w));
+    const hit = list.find(e => e.log.some(s => s && s.w !== '' && !isNaN(parseFloat(s.w))));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function baseLift(name) {
+  if (/clean|snatch/i.test(name)) return 'clean';
+  if (/bench/i.test(name)) return 'bench';
+  if (/squat/i.test(name) && !/split|goblet/i.test(name)) return 'squat';
+  return null;
+}
+function latestTest(field) {
+  for (const k of ['w24', 'w12', 'w0']) { const v = parseFloat(state.tests[k] && state.tests[k][field]); if (!isNaN(v)) return v; }
+  return null;
+}
+// Working 1RM: the higher of your latest test and the best estimate from logged sets (5 reps or fewer), so loads rise as you get stronger.
+function oneRM(base, beforeW) {
+  const test = latestTest(base);
+  let est = 0;
+  entriesFor(MAIN[base], 1, beforeW - 1, 1).forEach(e => e.log.forEach(s => {
+    const kg = parseFloat(s && s.w), r = parseInt(s && s.r);
+    if (!isNaN(kg) && r >= 1 && r <= 5) est = Math.max(est, e1rm(kg, r));
+  }));
+  if (test == null && !est) return null;
+  if (test != null && test >= est) return { kg: test, src: 'tested' };
+  return { kg: rnd(est, 2.5), src: 'estimated from your logs' };
+}
+function pctRange(ex) {
+  if (!ex.target.includes('%')) return null;
+  const nums = (ex.target.match(/\d+(\.\d+)?/g) || []).map(Number).filter(n => n >= 30 && n <= 130);
+  return nums.length ? [nums[0], nums[nums.length - 1]] : null;
+}
+
+function suggest(w, ex) {
+  if (ex.unit !== 'kg') {
+    const prev = entriesFor(ex.name, w - 1, 1, -1)[0];
+    return prev ? { last: `Week ${prev.w}: ${fmtLog(prev.log, ex.unit)}` } : null;
+  }
+  const st = stepOf(ex), power = /clean|snatch/i.test(ex.name);
+  const prev = lastEntry(w, ex.name, false);
+  const last = prev ? `Last: week ${prev.w}, ${fmtLog(prev.log, prev.ex.unit)}` : '';
+  const out = (kg, why, per) => ({ kg, why: why + (power ? ' Stop the set if the bar slows.' : ''), per, last });
+
+  // Deload: same weight as the last full week, half the sets
+  if (DL.includes(w)) {
+    const p = lastEntry(w, ex.name, true);
+    if (p) { const top = Math.max(...p.log.map(s => parseFloat(s && s.w)).filter(n => !isNaN(n))); return out(top, `Deload: same weight as week ${p.w}, half the sets.`); }
+  }
+
+  const base = baseLift(ex.name), pr = pctRange(ex), orm = base && pr ? oneRM(base, w) : null;
+  const pos = DL.includes(w) ? 2 : (w - 1) % 4; // early, middle, late in the block
+  const pick = pr ? pr[0] + (pr[1] - pr[0]) * Math.min(pos, 2) / 2 : null;
+  const ormTxt = orm ? `your ${orm.kg} kg 1RM (${orm.src})` : '';
+
+  // Ramp sets (5-4-3-2-1)
+  if (Array.isArray(ex.reps) && pr && orm) {
+    const per = ex.reps.map((_, i) => rnd(orm.kg * (pr[0] + (pr[1] - pr[0]) * i / (ex.reps.length - 1)) / 100, st));
+    return out(per[0], `Ramp ${pr[0]}% to ${pr[1]}% of ${ormTxt}.`, per);
+  }
+
+  // Performance-based (double progression)
+  let perf = null, pwhy = '', missed = false;
+  if (prev) {
+    const sets = prev.log.slice(0, prev.ex.sets).filter(s => s && s.w !== '');
+    const kgs = sets.map(s => parseFloat(s.w)).filter(n => !isNaN(n));
+    const top = kgs.length ? Math.max(...kgs) : null;
+    if (top != null) {
+      const tgt = i => repTop(prev.ex, i);
+      const allHit = sets.length >= prev.ex.sets && sets.every((s, i) => s.r !== '' && +s.r >= tgt(i));
+      const bad = sets.filter((s, i) => s.r !== '' && +s.r <= repBottom(prev.ex, i) - 2).length >= 2;
+      missed = !allHit;
+      const sameReps = !Array.isArray(prev.ex.reps) && !Array.isArray(ex.reps) && repTop(prev.ex, 0) === repTop(ex, 0) && prev.ex.name === ex.name;
+      if (sameReps) {
+        if (bad) { perf = rnd(top * 0.95, st); pwhy = `Several reps short in week ${prev.w}: drop 5% and build back up.`; }
+        else if (missed) { perf = top; pwhy = `Some reps short in week ${prev.w}: repeat ${top} kg and aim to hit them all.`; }
+        else if (ex.inc && !DL.includes(prev.w)) { perf = rnd(top + ex.inc, st); pwhy = `Every rep hit in week ${prev.w}: add ${ex.inc} kg.`; }
+        else { perf = top; pwhy = ex.inc ? `Same weight as week ${prev.w}.` : `Hold at ${top} kg this phase.`; }
+      } else {
+        let best = 0;
+        sets.forEach(s => { const kg = parseFloat(s.w), r = parseInt(s.r); if (!isNaN(kg) && r >= 1) best = Math.max(best, e1rm(kg, r)); });
+        if (best) { perf = rnd(best / (1 + (repTop(ex, 0) + 2) / 30), st); pwhy = `New rep target: a weight for ${repTop(ex, 0)} reps with about 2 left in the tank, from your week ${prev.w} sets.`; }
+        else if (top === 0) { perf = 0; pwhy = 'Bodyweight until all reps feel easy, then add weight.'; }
+      }
+    }
+  }
+
+  // Percentage-based lifts follow the programme %, unless you've been missing reps
+  if (orm && pick != null) {
+    const pk = rnd(orm.kg * pick / 100, st);
+    if (perf != null && missed && perf < pk) return out(perf, pwhy);
+    return out(pk, `${+pick.toFixed(1)}% of ${ormTxt}.`);
+  }
+  if (perf != null) return out(perf, pwhy);
+  const first = (PRIVATE.start || {})[ex.name];
+  if (first != null) return out(first, 'Your starting weight.');
+  if (base && pr && !orm) return { why: `Add your ${base} 1RM in the Tests tab to get kg for ${ex.target}.`, last };
+  return { why: `First time: pick a weight you could lift for ${repTop(ex, 0) + 2} reps, so you finish with about 2 left.`, last };
+}
+
+function ensureLog(key, n) {
+  const log = state.logs[key] || (state.logs[key] = []);
+  while (log.length < n) log.push({ w: '', r: '', d: false });
+  return log;
+}
+function sessionDone(w, k, s) {
+  return s.list.every(ex => { const log = state.logs[`${w}|${k}|${slug(ex.name)}`] || []; for (let i = 0; i < ex.sets; i++) if (!log[i] || !log[i].d) return false; return true; });
+}
+
+const NIGHTS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function nightly(w) {
+  const hold = w <= 4 ? 30 : w <= 12 ? 40 : 45;
+  return [
+    { id: 'pogo', short: 'Pogo', name: 'Pogo hops', rx: '2 × 20', note: 'Low and quick, stay on your toes' },
+    { id: 'slhop', short: 'SL hops', name: 'Single-leg hops', rx: '2 × 10 each leg', note: 'Small hops, quiet landings', hop: true },
+    { id: 'wallsit', short: 'Wall sit', name: 'Single-leg wall sit', rx: `3 × ${hold}s each leg`, note: 'Knee bent to about 60–90°, hold steady' },
+    { id: 'balance', short: 'Balance', name: 'Single-leg balance', rx: '2 × 30s each leg', note: 'Close your eyes once it feels easy' },
+    ...(state.customNight || []).filter(c => inRange(c, w)).map(c => ({
+      id: 'c' + c.id, cid: c.id, name: c.name, rx: c.rx, note: c.note || '',
+      short: c.name.length > 9 ? c.name.slice(0, 8) + '…' : c.name }))
+  ];
+}
+const isGameNight = (w, n) => w > 4 && n === 'Wed';
+const nightDone = (w, n) => nightly(w).every(x => (isGameNight(w, n) && (x.id === 'pogo' || x.id === 'slhop')) || state.nightly[`${w}|${n}|${x.id}`]);
+
+function nightlyHTML(w) {
+  const list = nightly(w);
+  const cards = list.map(x => `<section class="ex"><div class="exhead"><span class="exname plain">${esc(x.name)}</span><span class="rx">${esc(x.rx)}${ui.edit && x.cid != null ? `<button class="rm" data-nremove="${x.cid}" aria-label="Remove ${esc(x.name)}">Remove</button>` : ''}</span></div>${x.note ? `<p class="sub">${esc(x.note)}</p>` : ''}</section>`).join('');
+  const cols = `style="grid-template-columns:2.6rem repeat(${list.length},minmax(0,1fr))"`;
+  const head = `<div class="nrow" ${cols}><span></span>${list.map(x => `<span class="colh nh">${esc(x.short)}</span>`).join('')}</div>`;
+  const addForm = ui.edit ? `<div class="addform"><p class="addtitle">Add a nightly exercise</p>
+      <label class="full">Name<input id="nadd-name" type="text" autocomplete="off" placeholder="e.g. Ankle circles"></label>
+      <label class="full">Sets and reps or time<input id="nadd-rx" type="text" placeholder="e.g. 2 × 15 or 2 × 30s each side"></label>
+      <label class="full">Note (optional)<input id="nadd-note" type="text" placeholder="How to do it"></label>
+      <p class="sub full">Added from week ${w} onwards.</p>
+      <button class="btn full primary" data-nadd="1">Add exercise</button></div>` : '';
+  const rows = NIGHTS.map(n => `<div class="nrow" ${cols}><span class="n">${n}${isGameNight(w, n) ? '<br><small>Game</small>' : ''}</span>${list.map(x => {
+    if (isGameNight(w, n) && (x.id === 'pogo' || x.id === 'slhop')) return '<span class="skip" aria-label="Skip on game night">–</span>';
+    const k = `${w}|${n}|${x.id}`, on = !!state.nightly[k];
+    return `<button class="tk ${on ? 'on' : ''}" data-night="${k}" aria-pressed="${on}" aria-label="${n} ${x.name} done">✓</button>`;
+  }).join('')}</div>`).join('');
+  return `<div class="shead"><h2 class="stitle cond">Nightly injury prevention</h2><button class="btn small" data-edit="1" aria-pressed="${ui.edit}">${ui.edit ? 'Done' : 'Edit'}</button></div><p class="intro">About 10 minutes every night. Keep it easy: it should never feel like a workout.${w > 4 ? ' On game nights, skip the hops and just do the holds.' : ''}${w === 1 ? '' : ` Wall sit holds: ${list[2].rx.split('×')[1].trim()} this phase.`}</p>${cards}${addForm}<div class="sets ngrid">${head}${rows}</div>`;
+}
+
+function tabsHTML(w, ss) {
+  return Object.keys(ss).map(k => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${DAY[k]}${sessionDone(w, k, ss[k]) ? '<span class="ok" aria-label="done">✓</span>' : ''}</button>`).join('')
+    + `<button class="tab" role="tab" data-tab="nightly" aria-selected="${state.tab === 'nightly'}">Nightly <span class="cnt">${NIGHTS.filter(n => nightDone(w, n)).length}/7</span></button>`
+    + `<button class="tab" role="tab" data-tab="tests" aria-selected="${state.tab === 'tests'}">Tests</button>`;
+}
+
+function exHTML(w, k, ex) {
+  const key = `${w}|${k}|${slug(ex.name)}`;
+  const log = state.logs[key] || [];
+  const fields = FIELDS[ex.unit], cols = COLS[ex.unit], one = fields.length === 1;
+  const h = suggest(w, ex);
+  let complete = true;
+  let rows = `<div class="row ${one ? 'one' : ''}"><span></span>${cols.map(c => `<span class="colh">${c}</span>`).join('')}<span></span></div>`;
+  for (let i = 0; i < ex.sets; i++) {
+    const s = log[i] || { w: '', r: '', d: false };
+    if (!s.d) complete = false;
+    rows += `<div class="row ${one ? 'one' : ''}"><span class="n">${i + 1}</span>` +
+      fields.map((f, fi) => {
+        const ph = f === 'r' ? repTop(ex, i) : (ex.unit === 's' ? ex.reps : (h && h.per ? h.per[i] : h && h.kg != null ? h.kg : ''));
+        return `<input inputmode="decimal" data-k="${key}" data-n="${ex.sets}" data-i="${i}" data-f="${f}" ${fi === fields.length - 1 ? 'data-last="1"' : ''} value="${esc(s[f])}" placeholder="${esc(ph)}" aria-label="${esc(ex.name)} set ${i + 1} ${cols[fi]}">`;
+      }).join('') +
+      `<button class="tk ${s.d ? 'on' : ''}" data-tick="1" data-k="${key}" data-n="${ex.sets}" data-i="${i}" aria-pressed="${!!s.d}" aria-label="Mark set ${i + 1} done">✓</button></div>`;
+  }
+  const sub = [ex.target, ex.note].filter(Boolean).map(t => `<p class="sub">${esc(t)}</p>`).join('');
+  const hintHTML = h ? `<div class="hint"><div>${h.kg != null ? `<strong>Try ${h.per ? h.per.join(' / ') : h.kg} kg</strong>` : ''}${h.why ? `<span class="why">${esc(h.why)}</span>` : ''}${h.last ? `<span class="why">${esc(h.last)}</span>` : ''}</div>${h.kg != null ? `<button class="fill" data-fill="${key}" data-n="${ex.sets}" data-kg="${h.per ? h.per.join(',') : h.kg}">Use</button>` : ''}</div>` : '';
+  let hist = '';
+  if (ui.open.has(ex.name)) {
+    const all = entriesFor(ex.name, 1, 24, 1);
+    hist = `<div class="hist">${all.length ? all.map(e => `<div>Week ${e.w}: ${esc(fmtLog(e.log, ex.unit))}</div>`).join('') : '<div>No sets logged yet.</div>'}</div>`;
+  }
+  return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}"><div class="exhead"><button class="exname" data-hist="${esc(ex.name)}" aria-expanded="${ui.open.has(ex.name)}">${esc(ex.name)}</button><span class="rx">${rxLabel(ex)}${ui.edit ? `<button class="rm" data-remove="${esc(ex.name)}" aria-label="Remove ${esc(ex.name)}">Remove</button>` : ''}</span></div>${sub}${hintHTML}<div class="sets">${rows}</div>${hist}</section>`;
+}
+
+function testsHTML() {
+  const F = [['squat', 'Squat 1RM (kg)'], ['clean', 'Power clean 1RM (kg)'], ['bench', 'Bench 1RM (kg)'], ['standing', 'Standing vertical (cm)'], ['approach', 'Approach vertical (cm)']];
+  const cards = [['w0', 'Week 0'], ['w12', 'After week 12'], ['w24', 'After week 24']].map(([id, label]) => {
+    const t = state.tests[id] || {};
+    const d = id !== 'w0' ? ['standing', 'approach'].map(f => {
+      const a = parseFloat(state.tests.w0[f]), b = parseFloat(t[f]);
+      return !isNaN(a) && !isNaN(b) ? `<p class="sub">${f === 'standing' ? 'Standing' : 'Approach'}: <span class="delta">${b - a >= 0 ? '+' : ''}${(b - a).toFixed(1)} cm</span> since week 0</p>` : '';
+    }).join('') : '';
+    return `<section class="tcard"><h3>${label}</h3><div class="tfields">${F.map(([f, l]) => `<label>${l}<input inputmode="decimal" data-test="${id}.${f}" value="${esc(t[f])}"></label>`).join('')}</div>${d}</section>`;
+  }).join('');
+  return `<h2 class="stitle cond">Tests</h2><p class="intro">Test in week 0, then retest after weeks 12 and 24. Your 1RMs set the percentage loads. Without a test, they’re estimated from your logged sets, and they rise automatically as your logged lifts get heavier.</p>${cards}`;
+}
+
+function csv() {
+  const rows = [['week', 'day', 'exercise', 'set', 'value', 'unit', 'reps', 'done']];
+  const keys = Object.keys(state.logs).sort((a, b) => parseInt(a) - parseInt(b));
+  for (const key of keys) {
+    const [w, k, sl] = key.split('|');
+    const ss = getSessions(+w); const ex = ss[k] && ss[k].list.find(x => slug(x.name) === sl);
+    if (!ex) continue;
+    state.logs[key].forEach((s, i) => { if (s.w !== '' || s.r !== '') rows.push([w, DAY[k], ex.name, i + 1, s.w, ex.unit, s.r, s.d ? 'yes' : 'no']); });
+  }
+  Object.keys(state.nightly || {}).filter(k => state.nightly[k]).sort((a, b) => parseInt(a) - parseInt(b)).forEach(k => { const [w, n, id] = k.split('|'); rows.push([w, n + ' night', (nightly(+w).find(x => x.id === id) || {}).name || id, '', '', '', '', 'yes']); });
+  for (const id of ['w0', 'w12', 'w24']) for (const f in state.tests[id] || {}) if (state.tests[id][f] !== '') rows.push(['test ' + id, '', f, '', state.tests[id][f], '', '', '']);
+  return rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
+}
+
+function render() {
+  const w = state.week, p = phaseIdx(w), ss = getSessions(w);
+  if (state.tab !== 'tests' && state.tab !== 'nightly' && !ss[state.tab]) state.tab = Object.keys(ss)[0];
+  const chip = DL.includes(w) ? 'Deload week' : w <= 4 ? 'Preseason' : w >= 23 ? 'Taper' : '';
+  let clock = '';
+  for (let ph = 0; ph < 6; ph++) {
+    clock += '<div class="ph">';
+    for (let j = 1; j <= 4; j++) { const x = ph * 4 + j; clock += `<button class="seg ${x < w ? 'past' : ''} ${x === w ? 'now' : ''} ${DL.includes(x) ? 'dl' : ''}" data-week="${x}" aria-label="Week ${x}${DL.includes(x) ? ', deload' : ''}" ${x === w ? 'aria-current="true"' : ''}></button>`; }
+    clock += '</div>';
+  }
+  let body;
+  if (state.tab === 'tests') body = testsHTML();
+  else if (state.tab === 'nightly') body = nightlyHTML(w);
+  else {
+    const s = ss[state.tab], nk = `${w}|${state.tab}`;
+    const removed = removedHere(w, state.tab);
+    const editTop = ui.edit ? `<div class="editbar"><span>Changes apply to</span><div class="seg2" role="group">
+        <button class="${ui.scope === 'phase' ? 'on' : ''}" data-scope="phase" aria-pressed="${ui.scope === 'phase'}">Rest of phase ${phaseIdx(w) + 1}</button>
+        <button class="${ui.scope === 'week' ? 'on' : ''}" data-scope="week" aria-pressed="${ui.scope === 'week'}">Week ${w} only</button></div></div>` : '';
+    const editBottom = ui.edit ? `${removed.length ? `<div class="removed"><p class="sub">Removed from this session</p>${removed.map(n => `<div class="rrow"><span>${esc(n)}</span><button class="btn small" data-restore="${esc(n)}">Restore</button></div>`).join('')}</div>` : ''}
+      <div class="addform"><p class="addtitle">Add an exercise</p>
+        <label class="full">Name<input id="add-name" type="text" autocomplete="off" placeholder="e.g. Incline dumbbell press"></label>
+        <label>Sets<input id="add-sets" inputmode="numeric" placeholder="3"></label>
+        <label>Reps<input id="add-reps" type="text" placeholder="6–8"></label>
+        <label class="full">Log as<select id="add-unit"><option value="kg">Weight (kg) and reps</option><option value="bw">Reps only</option><option value="s">Time (seconds)</option><option value="cm">Height (cm) and reps</option></select></label>
+        <button class="btn full primary" data-add="1">Add exercise</button></div>` : '';
+    body = `<div class="shead"><h2 class="stitle cond">${esc(s.title)}</h2><button class="btn small" data-edit="1" aria-pressed="${ui.edit}">${ui.edit ? 'Done' : 'Edit session'}</button></div>${s.intro ? `<p class="intro">${esc(s.intro)}</p>` : ''}${editTop}${s.list.length ? s.list.map(ex => exHTML(w, state.tab, ex)).join('') : '<p class="intro">No exercises in this session. Tap Edit session to add some.</p>'}${editBottom}
+      <div class="notes"><label for="note">Session notes</label><textarea id="note" data-note="${nk}" placeholder="How did it feel? Anything to change next week?">${esc(state.notes[nk])}</textarea></div>`;
+  }
+  document.getElementById('app').innerHTML = `
+    <h1 class="cond">24-week jump block</h1>
+    <div class="weekbar"><div class="wk cond"><span class="num">Week ${w}</span><span class="of">of 24</span></div>
+      <div class="steps"><button class="step" data-step="-1" aria-label="Previous week" ${w === 1 ? 'disabled' : ''}>‹</button><button class="step" data-step="1" aria-label="Next week" ${w === 24 ? 'disabled' : ''}>›</button></div></div>
+    <div class="clock">${clock}</div>
+    <div class="phase"><span>Phase ${p + 1} of 6: ${PHASES[p]}</span>${chip ? `<span class="chip">${chip}</span>` : ''}</div>
+    ${PRIVATE.swaps ? `<div class="altbar ${state.alt ? 'on' : ''}"><div><strong>${esc(PRIVATE.title)}</strong><span class="why">${esc(state.alt ? PRIVATE.onText : PRIVATE.offText)}</span></div>
+      <button class="switch" role="switch" aria-checked="${!!state.alt}" data-alt="1" aria-label="${esc(PRIVATE.title)}"><span></span></button></div>` : ''}
+    <div class="tabs" id="tabs" role="tablist">${tabsHTML(w, ss)}</div>
+    ${body}
+    <div class="foot"><button class="btn" data-backup="1">Backup</button>
+      <label class="btn filebtn">Restore<input type="file" id="restore-file" accept="application/json,.json" hidden></label>
+      <button class="btn" data-export="1">${ui.showExport ? 'Hide export' : 'Export CSV'}</button>
+      <button class="btn ${ui.resetArmed ? 'arm' : ''}" data-reset="1">${ui.resetArmed ? 'Tap again to erase everything' : 'Reset all data'}</button>
+      <span class="status" id="status" aria-live="polite">${esc(ui.status)}</span></div>
+    ${ui.showExport ? `<div class="export"><textarea readonly aria-label="CSV export">${esc(csv())}</textarea><button class="btn" data-copy="1">Copy CSV</button></div>` : ''}`;
+}
+
+function refreshTabs() {
+  const ss = getSessions(state.week), el = document.getElementById('tabs');
+  if (el) el.innerHTML = tabsHTML(state.week, ss);
+}
+function setStatus(t) { ui.status = t; const el = document.getElementById('status'); if (el) el.textContent = t; }
+
+// Storage: uses Claude's artifact storage inside the Claude app, and this browser's own storage
+// on any normal website or when the file is opened directly.
+const store = (() => {
+  if (window.storage && typeof window.storage.get === 'function') return {
+    kind: 'claude',
+    get: async k => { try { const r = await window.storage.get(k, false); return r ? r.value : null; } catch (e) { return null; } },
+    set: async (k, v) => !!(await window.storage.set(k, v, false)),
+    del: async k => { try { await window.storage.delete(k, false); } catch (e) {} }
+  };
+  try {
+    const ls = window['local' + 'Storage'], t = '__jump_test__';
+    ls.setItem(t, '1'); ls.removeItem(t);
+    return { kind: 'local', get: async k => ls.getItem(k), set: async (k, v) => { ls.setItem(k, v); return true; }, del: async k => ls.removeItem(k) };
+  } catch (e) {}
+  return { kind: 'none', get: async () => null, set: async () => false, del: async () => {} };
+})();
+const SAVED_WHERE = store.kind === 'local' ? 'on this device ' : '';
+
+// Saving: every change is queued and written within 300 ms, flushed immediately when the app is
+// hidden or closed, retried automatically if a write fails, and the latest state always wins.
+let saveTimer = null, dirty = false, saving = false, retries = 0;
+const stamp = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+function save() {
+  dirty = true;
+  setStatus('Saving…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeNow, 300);
+}
+async function writeNow() {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!dirty) return;
+  if (saving) { saveTimer = setTimeout(writeNow, 150); return; }
+  saving = true; dirty = false;
+  const snapshot = JSON.stringify(state);
+  let ok = false;
+  try { ok = await store.set(KEY, snapshot); } catch (e) { ok = false; }
+  saving = false;
+  if (ok) {
+    retries = 0;
+    if (dirty) { saveTimer = setTimeout(writeNow, 150); return; }
+    setStatus(`Saved ${SAVED_WHERE}${stamp()}`);
+  } else {
+    dirty = true;
+    if (retries < 5) {
+      retries++;
+      setStatus('Save failed, retrying…');
+      saveTimer = setTimeout(writeNow, 1000 * 2 ** (retries - 1));
+    } else {
+      retries = 0;
+      setStatus(store.kind === 'none' ? 'This browser blocks saving (private browsing?). Use Backup to keep your data.' : 'Not saved. Keep this open and try again in a moment.');
+    }
+  }
+}
+const flush = () => { if (dirty || saveTimer) writeNow(); };
+window.addEventListener('pagehide', flush);
+window.addEventListener('beforeunload', flush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('input, textarea, select')) flush(); });
+
+function markCard(key) {
+  const card = document.querySelector(`[data-card="${CSS.escape(key)}"]`);
+  if (!card) return;
+  const ticks = card.querySelectorAll('.tk');
+  card.classList.toggle('complete', [...ticks].every(t => t.classList.contains('on')));
+  refreshTabs();
+}
+
+const app = document.getElementById('app');
+app.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.f) {
+    const log = ensureLog(d.k, +d.n), s = log[+d.i];
+    s[d.f] = t.value.trim();
+    if (d.last && s[d.f] !== '' && !s.d) {
+      s.d = true;
+      const btn = t.parentElement.querySelector('.tk');
+      btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true');
+      markCard(d.k);
+    }
+    save();
+  } else if (d.note) { state.notes[d.note] = t.value; save(); }
+  else if (d.test) { const [id, f] = d.test.split('.'); (state.tests[id] = state.tests[id] || {})[f] = t.value.trim(); save(); }
+});
+app.addEventListener('change', e => {
+  if (e.target.dataset.test) render();
+  if (e.target.id === 'restore-file' && e.target.files[0]) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const saved = JSON.parse(reader.result);
+        if (!saved || typeof saved !== 'object' || !('logs' in saved)) throw new Error('bad');
+        applySaved(saved); save(); render(); setStatus('Backup restored');
+      } catch (err) { setStatus('That file isn\u2019t a tracker backup'); }
+    };
+    reader.readAsText(e.target.files[0]);
+  }
+});
+app.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (!d.reset && ui.resetArmed) { ui.resetArmed = false; }
+  if (d.week) { state.week = +d.week; save(); render(); }
+  else if (d.step) { state.week = Math.min(24, Math.max(1, state.week + +d.step)); save(); render(); }
+  else if (d.tab) { state.tab = d.tab; save(); render(); }
+  else if (d.backup) {
+    try {
+      const blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = `jump-tracker-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setStatus('Backup downloaded');
+    } catch (err) { setStatus('Backup isn\u2019t available here. Use Export CSV instead.'); }
+  }
+  else if (d.alt) { state.alt = !state.alt; setStatus(PRIVATE.title + (state.alt ? ' on' : ' off')); save(); render(); }
+  else if (d.edit) { ui.edit = !ui.edit; render(); }
+  else if (d.scope) { ui.scope = d.scope; render(); }
+  else if (d.remove) {
+    const w = state.week;
+    state.custom.removed.push({ day: state.tab, name: d.remove, from: w, to: scopeEnd(w) });
+    setStatus(`Removed ${d.remove}`); save(); render();
+  }
+  else if (d.restore) {
+    state.custom.removed = cutRanges(state.custom.removed, r => r.day === state.tab && r.name === d.restore, state.week);
+    save(); render();
+  }
+  else if (d.add) {
+    const w = state.week, name = document.getElementById('add-name').value.trim();
+    if (!name) { setStatus('Enter a name for the exercise'); document.getElementById('add-name').focus(); return; }
+    if (getSessions(w)[state.tab].list.some(x => x.name.toLowerCase() === name.toLowerCase())) { setStatus(`${name} is already in this session`); return; }
+    const sets = Math.min(10, Math.max(1, parseInt(document.getElementById('add-sets').value) || 3));
+    const reps = document.getElementById('add-reps').value.trim().replace(/-/g, '–') || '6–8';
+    const unit = document.getElementById('add-unit').value;
+    state.custom.removed = cutRanges(state.custom.removed, r => r.day === state.tab && r.name === name, w);
+    state.custom.added.push({ day: state.tab, name, sets, reps, unit, from: w, to: scopeEnd(w) });
+    setStatus(`Added ${name}`); save(); render();
+  }
+  else if (d.nadd) {
+    const name = document.getElementById('nadd-name').value.trim();
+    if (!name) { setStatus('Enter a name for the exercise'); document.getElementById('nadd-name').focus(); return; }
+    if (nightly(state.week).some(x => x.name.toLowerCase() === name.toLowerCase())) { setStatus(`${name} is already in your nightly routine`); return; }
+    const rx = document.getElementById('nadd-rx').value.trim() || '2 × 10';
+    const note = document.getElementById('nadd-note').value.trim();
+    state.customNight = state.customNight || [];
+    state.customNight.push({ id: Date.now(), name, rx, note, from: state.week, to: 24 });
+    setStatus(`Added ${name}`); save(); render();
+  }
+  else if (d.nremove) {
+    const w = state.week, id = +d.nremove;
+    state.customNight = state.customNight.flatMap(c => c.id !== id ? [c] : (w - 1 >= c.from ? [{ ...c, to: w - 1 }] : []));
+    setStatus('Removed from week ' + w + ' onwards'); save(); render();
+  }
+  else if (d.night) {
+    state.nightly[d.night] = !state.nightly[d.night];
+    t.classList.toggle('on', state.nightly[d.night]); t.setAttribute('aria-pressed', String(state.nightly[d.night]));
+    refreshTabs(); save();
+  }
+  else if (d.tick) {
+    const s = ensureLog(d.k, +d.n)[+d.i]; s.d = !s.d;
+    t.classList.toggle('on', s.d); t.setAttribute('aria-pressed', String(s.d));
+    markCard(d.k); save();
+  }
+  else if (d.fill) { const kgs = String(d.kg).split(','); ensureLog(d.fill, +d.n).forEach((s, i) => { if (s.w === '') s.w = kgs[i] ?? kgs[kgs.length - 1]; }); save(); render(); }
+  else if (d.hist) { ui.open.has(d.hist) ? ui.open.delete(d.hist) : ui.open.add(d.hist); render(); }
+  else if (d.export) { ui.showExport = !ui.showExport; render(); }
+  else if (d.copy) {
+    try { await navigator.clipboard.writeText(csv()); setStatus('CSV copied'); }
+    catch (err) { const ta = document.querySelector('.export textarea'); ta.select(); setStatus('Select all and copy the text above'); }
+  }
+  else if (d.reset) {
+    if (!ui.resetArmed) { ui.resetArmed = true; render(); setTimeout(() => { if (ui.resetArmed) { ui.resetArmed = false; render(); } }, 4000); }
+    else {
+      ui.resetArmed = false;
+      state = { week: 1, tab: null, logs: {}, notes: {}, nightly: {}, alt: false, customNight: [], custom: { added: [], removed: [] }, tests: { w0: {}, w12: {}, w24: {} } };
+      await store.del(KEY);
+      setStatus('All data erased'); render();
+    }
+  }
+  else if (ui.resetArmed === false && t.classList.contains('btn')) render();
+});
+
+function applySaved(saved) {
+  state = { ...state, ...saved, custom: { added: [], removed: [], ...(saved.custom || {}) }, tests: { w0: {}, w12: {}, w24: {}, ...(saved.tests || {}) } };
+}
+
+(async () => {
+  try {
+    const raw = await store.get(KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      state = { ...state, ...saved, custom: { added: [], removed: [], ...(saved.custom || {}) }, tests: { w0: {}, w12: {}, w24: {}, ...(saved.tests || {}) } };
+      state.custom.removed = state.custom.removed.map(r => ({ ...r, to: Math.min(r.to, phaseIdx(r.from) * 4 + 4) }));
+    }
+  } catch (e) { /* nothing saved yet */ }
+  if (store.kind === 'none') ui.status = 'This browser blocks saving (private browsing?). Use Backup to keep your data.';
+  render();
+})();
+</script>
+<script>
+// dashboard bridge: lets the dashboard read today's session and set the week
+window.gymToday = (week, day) => {
+  const key = day.toLowerCase(), s = getSessions(week)[key];
+  if (!s) return null;
+  return { title: s.title, list: s.list.map(ex => {
+    const log = state.logs[`${week}|${key}|${slug(ex.name)}`] || [];
+    return { name: ex.name, rx: rxLabel(ex), done: Array.from({ length: ex.sets }, (_, i) => log[i] && log[i].d).every(Boolean) };
+  }) };
+};
+window.gymNight = (week, day) => nightly(week).map(x => ({ id: x.id, name: x.name, rx: x.rx,
+  skip: isGameNight(week, day) && (x.id === 'pogo' || x.id === 'slhop'), done: !!state.nightly[`${week}|${day}|${x.id}`] }));
+window.gymToggleNight = (week, day, id) => {
+  const k = `${week}|${day}|${id}`;
+  state.nightly[k] = !state.nightly[k];
+  dirty = true; writeNow(); render();
+};
+window.gymFlush = () => { if (dirty || saveTimer) writeNow(); };
+window.gymOpen = (week, day) => { state.week = week; state.tab = day.toLowerCase(); render(); };
+</script>
+</body>
+</html>

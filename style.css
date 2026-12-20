@@ -1,0 +1,53 @@
+:root{--bg:#EDF0F3;--surface:#fff;--ink:#14213D;--muted:#5B6780;--line:#CDD4DE;--accent:#F2A900;--soft:#FFF1C7;--good:#1F7A4D;--bad:#B42318;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1726;--surface:#16223A;--ink:#E7ECF3;--muted:#93A0B8;--line:#2A3A57;--accent:#F5B82E;--soft:#3A3217;--good:#4CC38A;--bad:#F97066;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+#nav{position:fixed;left:0;right:0;bottom:0;display:flex;overflow-x:auto;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px max(4px,env(safe-area-inset-bottom));z-index:2}
+#nav button{flex:1 1 0;min-width:0;border:0;background:none;color:var(--muted);font:600 .62rem system-ui;padding:6px 0;border-radius:8px;min-height:48px}
+#nav button span{display:block;font-size:1.25rem}
+#nav button[aria-current=page]{background:var(--soft);color:var(--ink)}
+#page{padding:max(10px,env(safe-area-inset-top)) 12px 90px;max-width:1100px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+h1{margin:4px 0 12px;font-size:1.6rem}
+#status{color:var(--muted);font-size:.82rem}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.card h2{margin:0 0 8px;font-size:1.05rem}
+.wide{grid-column:1/-1}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row>.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.muted{color:var(--muted);font-size:.86rem}
+.done{color:var(--good);font-weight:700}
+.struck{text-decoration:line-through;color:var(--muted)}
+.late{color:var(--bad);font-weight:700}
+button,.btn{min-height:40px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 .9rem system-ui;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.on{background:var(--good);border-color:var(--good);color:#fff}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:40px;max-width:100%}
+input[type=number]{width:6.5em}
+textarea{width:100%;min-height:70px}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+form input[type=text],form input[type=url],form input[type=email],form input[type=password]{flex:1 1 130px}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar i.full{background:var(--good)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.big{font-size:2.2rem;font-weight:800;line-height:1.1}
+svg{width:100%;height:auto;display:block}
+.playing{font:700 1.15rem ui-monospace,monospace;letter-spacing:.04em}
+.red{color:var(--bad)}
+.opt{display:flex;width:100%;margin-top:6px;justify-content:flex-start;text-align:left;padding:8px 12px}
+.opt.best{border-color:var(--good);background:var(--good);color:#fff}
+.opt.bad{border-color:var(--bad);background:var(--bad);color:#fff}
+.opt.ok{border-color:var(--accent);background:var(--soft)}
+#gym{width:100%;border:0;border-radius:14px;height:calc(100vh - 160px);height:calc(100dvh - 160px)}
+@media (max-width:799px){.metric{flex-wrap:wrap}.metric>.grow{flex-basis:100%}.metric input{margin-left:auto}}
+@media (min-width:800px){
+  #nav{top:0;right:auto;width:110px;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding:12px 6px}
+  #nav button{flex:0 0 auto}
+  #page{margin-left:110px;padding-bottom:24px}
+  #gym{height:calc(100vh - 90px)}
+}
+@media (max-width:799px){#nav{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}#nav button{font-size:.75rem;min-height:44px;padding:2px 0}#nav button span{display:inline;font-size:1rem;margin-right:4px}#page{padding-bottom:130px}#gym{height:calc(100vh - 185px);height:calc(100dvh - 185px)}}
