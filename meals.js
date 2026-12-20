@@ -37,17 +37,17 @@ const mealLine = (meal, extra) => `<div class="row"><span class="grow">${esc(mea
 function mealsCard() {
   const eaten = eatenOn(today()), total = sumUp(eaten), saved = recentMeals(), before = eatenOn(iso(addDays(new Date(), -1)));
   const micro = extrasText(Object.fromEntries(EXTRAS.map(([id]) => [id, eaten.reduce((s, m) => s + (m[id] || 0), 0)])));
-  const rows = eaten.map(e => mealLine(e, '') + removeButton('data-uneat', e.key, e.name) + '</div>').join('');
-  const library = saved.map(m => mealLine(m, '') + `<button data-eat="${m.key}">Ate this</button>${removeButton('data-del', m.key, m.name)}</div>`).join('');
+  const rows = eaten.map(e => mealLine(e, '') + editButton(e.key, e.name) + removeButton('data-uneat', e.key, e.name) + '</div>').join('');
+  const library = saved.map(m => mealLine(m, '') + `<button data-eat="${m.key}">Ate this</button>${editButton(m.key, m.name)}${removeButton('data-del', m.key, m.name)}</div>`).join('');
   return card('Meals', `${rows ? `<p class="muted">Eaten today: ${describe(total)}${micro ? '. Also ' + micro : ''}</p>${rows}` : empty('Nothing logged today. Meals you add fill in your calories and protein.') + (saved.length ? '' : startButton('meal', 'Add your first meal'))}
     ${before.length ? `<div class="btns"><button data-yesterday="1">Same as yesterday (${before.length})</button></div>` : ''}
     ${library ? `<p class="muted">Your meals, latest first</p><div class="scroll">${library}</div>` : ''}
-    ${foodBuilder()}<form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal name">
+    ${foodBuilder()}<form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal, such as 2 eggs and toast">
       <input class="macro" type="number" name="calories" min="0" max="10000" step="any" inputmode="decimal" placeholder="kcal" aria-label="Calories">
       <input class="macro" type="number" name="protein" min="0" max="1000" step="any" inputmode="decimal" placeholder="protein g" aria-label="Protein in grams">
       <input class="macro" type="number" name="carbs" min="0" max="2000" step="any" inputmode="decimal" placeholder="carbs g" aria-label="Carbs in grams">
       <input class="macro" type="number" name="fat" min="0" max="1000" step="any" inputmode="decimal" placeholder="fat g" aria-label="Fat in grams">
-      <input type="text" name="items" maxlength="300" placeholder="Ingredients, separated by commas (optional)">
+      <input type="text" name="items" maxlength="300" placeholder="Amounts, such as 100g rice, 150g chicken (optional)">
       <button class="primary" value="eat">Add to today</button><button value="save">Save for later</button></form>`, 'meals');
 }
 
@@ -112,7 +112,7 @@ document.addEventListener('submit', e => {
   if (f.dataset.form === 'meal') {
     const name = v.name.trim();
     if (!name) return;
-    const meal = { name, items: v.items.trim() };
+    const meal = { ...(f.extras || {}), name, items: v.items.trim() };
     MACROS.forEach(([id]) => { meal[id] = Math.max(0, +v[id] || 0); });
     const same = savedMeals().find(m => m.name.toLowerCase() === name.toLowerCase());
     set(same ? same.key : 'meal|' + newId(), meal);

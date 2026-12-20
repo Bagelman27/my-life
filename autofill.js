@@ -1,0 +1,167 @@
+// Fill a meal's figures from what is typed, and edit meals afterwards. Loaded before app.js.
+
+// Everyday words -> the food table row they usually mean, and one typical portion in grams.
+// The portions are estimates; the tables only give figures per 100 g.
+const COMMON = [
+  ['egg|boiled egg', 'Eggs, chicken, whole, boiled', 50], ['fried egg', 'Eggs, chicken, whole, fried in sunflower oil', 50],
+  ['poached egg', 'Eggs, chicken, whole, poached', 50],
+  ['chicken|chicken breast|grilled chicken', 'Chicken, breast, grilled with skin, meat only', 150],
+  ['rice|white rice', 'Rice, white, long grain, boiled in unsalted water', 180],
+  ['basmati rice', 'Rice, white, basmati, boiled in unsalted water', 180],
+  ['pasta|white pasta', 'Pasta, white, dried, boiled in unsalted water', 200],
+  ['spaghetti', 'Pasta, white, spaghetti, dried, boiled in unsalted water', 200],
+  ['bread|white bread|toast|slice of bread', 'Bread, white, sliced', 40],
+  ['brown bread|wholemeal bread|wholemeal toast', 'Bread, wholemeal, average', 40],
+  ['banana', 'Bananas, flesh only', 100], ['apple', 'Apples, eating, raw, flesh and skin', 130], ['orange', 'Oranges, flesh only', 140],
+  ['milk|semi skimmed milk', 'Milk, semi-skimmed, pasteurised, average', 200], ['whole milk', 'Milk, whole, UHT', 200],
+  ['porridge', 'Porridge, made with milk and water', 250], ['oats|porridge oats', 'Porridge oats, unfortified', 40],
+  ['greek yogurt|greek yoghurt|yogurt|yoghurt', 'Yogurt, Greek style, plain', 125],
+  ['cheese|cheddar', 'Cheese, Cheddar, English', 30], ['butter', 'Butter, salted', 10], ['olive oil|oil', 'Oil, olive', 10],
+  ['potato|boiled potato', 'Potatoes, old, boiled in unsalted water, flesh only', 180],
+  ['beef mince|mince|minced beef', 'Beef, mince, stewed', 125], ['salmon', 'Salmon, farmed, flesh only, grilled', 120],
+  ['tuna', 'Tuna, canned in brine, drained', 110], ['baked beans|beans', 'Baked beans, canned in tomato sauce', 200],
+  ['broccoli', 'Broccoli, green, boiled in unsalted water', 80], ['carrot', 'Carrots, old, boiled in unsalted water', 80],
+  ['pea', 'Peas, frozen, boiled in unsalted water', 80], ['tomato', 'Tomatoes, standard, raw', 80],
+  ['lettuce', 'Lettuce, average, raw', 30], ['onion', 'Onions, raw', 80],
+  ['bacon', 'Bacon rashers, back, grilled', 25], ['sausage', 'Sausages, pork, chilled, grilled', 55], ['ham', 'Ham', 25],
+  ['avocado', 'Avocado, Hass, flesh only', 75], ['honey', 'Honey', 15], ['sugar', 'Sugar, white', 5],
+  ['cornflakes', 'Breakfast cereal, cornflakes, fortified', 30], ['weetabix', 'Breakfast cereal, wheat biscuits, Weetabix type, fortified', 19],
+  ['tortilla|wrap', 'Tortilla, wheat, soft', 60],
+  ['peanut butter', 'Peanut butter, smooth', 20], ['chicken curry|curry', 'Curry, chicken, average, takeaway', 300],
+  ['spaghetti bolognese|bolognese', 'Spaghetti bolognese, homemade', 350], ['pizza|cheese pizza', 'Pizza, cheese and tomato, retail', 250]
+];
+const UNITS = { tbsp: 15, tablespoon: 15, tsp: 5, teaspoon: 5, cup: 240 };
+const singular = text => text.split(' ').map(w => w.replace(/(oes)$/, 'o').replace(/([^s])s$/, '$1')).join(' ');
+
+// The row for a few words: a common food first, else the shortest table name holding every word.
+function matchFood(words) {
+  const wanted = singular(words);
+  const common = COMMON.find(c => c[0].split('|').some(alias => singular(alias) === wanted));
+  if (common) {
+    const row = foods.find(r => r[0] === common[1]);
+    if (row) return { row, portion: common[2] };
+  }
+  const tests = wanted.split(' ').map(w => new RegExp(`\\b${w.replace(/[^a-z0-9%]/g, '')}(s|es)?\\b`, 'i'));
+  const starts = row => (tests[0].test(row[0].split(',')[0]) ? 0 : 1);
+  const found = foods.filter(r => r[1] !== null && tests.every(t => t.test(r[0])))
+    .sort((a, b) => starts(a) - starts(b) || a[0].length - b[0].length)[0];
+  return found ? { row: found, portion: 100 } : null;
+}
+
+// "2 eggs, 100g rice and chicken" -> the foods, with grams for each.
+function parseMeal(text) {
+  return text.toLowerCase().split(/,|;|\+|&|\/|\band\b|\bwith\b|\bon\b/).map(part => {
+    let words = part.trim(), grams = 0, count = 0, size = 0;
+    const weight = words.match(/(\d+(?:\.\d+)?)\s*(kg|g|grams?|ml|l)\b/);
+    if (weight) {
+      grams = +weight[1] * (weight[2] === 'kg' || weight[2] === 'l' ? 1000 : 1);
+      words = words.replace(weight[0], ' ');
+    }
+    const number = words.match(/(?:^|\s)(\d+(?:\.\d+)?|a|an|one|two|three|four|half)\s*(x\b|×)?(?=\s|$)/);
+    if (number) {
+      count = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, half: 0.5 }[number[1]] || +number[1];
+      words = words.replace(number[0], ' ');
+    }
+    words = words.replace(/\b(tbsp|tablespoons?|tsp|teaspoons?|cups?)\b/, unit => { size = UNITS[unit.replace(/s$/, '')]; return ' '; });
+    words = words.replace(/\b(slices?|rashers?|pieces?|portions?|bowls?|glass(es)?|mugs?|cans?|plates?|of)\b/g, m => (words.trim() === m ? m : ' ')).replace(/\s+/g, ' ').trim();
+    if (!words) return null;
+    let match = matchFood(words);
+    // "tuna pasta" is two foods: use them only if every word is one we know
+    if (!match && !grams && words.includes(' ')) {
+      const each = words.split(' ').map(matchFood);
+      if (each.every(Boolean)) return words.split(' ').map((word, i) => ({ words: word, row: each[i].row, grams: each[i].portion }));
+    }
+    if (!match) return { words, row: null };
+    // a bare number above 20 is a weight, such as "rice 150"
+    if (!grams) grams = count > 20 ? count : (count || 1) * (size || match.portion);
+    return { words, row: match.row, grams };
+  }).flat().filter(Boolean);
+}
+
+function estimate(text) {
+  const parts = parseMeal(text), used = parts.filter(p => p.row);
+  const totals = Object.fromEntries(FOOD_KEYS.map((key, i) => [key, Math.round(used.reduce((s, p) => s + (p.row[i + 1] || 0) * p.grams / 100, 0) * 10) / 10]));
+  return { parts, used, totals };
+}
+
+// ---- Fill the boxes as the meal is typed ----
+const isMealForm = f => f && (f.dataset.form === 'meal' || f.dataset.form === 'editmeal');
+function fetchFoods() { // loads the tables without redrawing, so nothing typed is lost
+  return foods ? Promise.resolve() : fetch('foods.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(rows => { foods = rows; });
+}
+function note(form) {
+  let el = form.querySelector('.worked');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'worked muted';
+    el.setAttribute('aria-live', 'polite');
+    form.querySelector('[name=items]').after(el);
+  }
+  return el;
+}
+function autofill(form) {
+  const text = form.elements.items.value.trim() || (form.dataset.form === 'meal' ? form.elements.name.value.trim() : '');
+  fetchFoods().then(() => {
+    const { parts, used, totals } = estimate(text);
+    MACROS.forEach(([id]) => {
+      const box = form.elements[id];
+      if (box.value !== '' && !box.dataset.auto) return; // a figure you typed stays
+      box.value = used.length ? totals[id] : '';
+      if (used.length) box.dataset.auto = '1'; else delete box.dataset.auto;
+    });
+    form.extras = used.length ? Object.fromEntries(EXTRAS.map(([id]) => [id, totals[id]])) : null;
+    note(form).innerHTML = parts.map(p => (p.row ? `<p>${Math.round(p.grams)} g ${esc(p.row[0])}</p>` : `<p>Not found, so not counted: ${esc(p.words)}</p>`)).join('')
+      + (used.length ? '<p>An estimate. Change the words, add grams, or type over any figure.</p>' : '');
+  }).catch(() => { note(form).textContent = 'The food tables could not be loaded, so type the figures in.'; });
+}
+document.addEventListener('input', e => {
+  const form = e.target.form;
+  if (!isMealForm(form)) return;
+  if (e.target.classList.contains('macro')) delete e.target.dataset.auto;
+  else if (e.target.name === 'items' || (e.target.name === 'name' && form.dataset.form === 'meal')) autofill(form);
+});
+
+// ---- Edit a saved meal, or something already eaten ----
+const editButton = (key, name) => `<button class="icon" data-editmeal="${key}" aria-label="Edit ${esc(name)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>`;
+function editSheet() {
+  let box = document.getElementById('edit');
+  if (!box) {
+    box = document.createElement('dialog');
+    box.id = 'edit';
+    box.setAttribute('aria-label', 'Edit meal');
+    document.body.append(box);
+  }
+  return box;
+}
+function openEdit(key) {
+  const meal = get(key);
+  if (!meal) return;
+  const labels = { calories: 'Calories', protein: 'Protein, g', carbs: 'Carbs, g', fat: 'Fat, g' };
+  editSheet().innerHTML = `<div class="sheet-head"><h2>Edit meal</h2><button type="button" class="icon" data-closeedit="1" aria-label="Close">${ic('close')}</button></div>
+    <form data-form="editmeal" data-key="${key}">
+      <label>Name<input type="text" name="name" required maxlength="60" value="${esc(meal.name)}"></label>
+      <label>Ingredients<input type="text" name="items" maxlength="300" value="${esc(meal.items || '')}" placeholder="2 eggs, 100g rice"></label>
+      ${MACROS.map(([id]) => `<label class="half">${labels[id]}<input class="macro" type="number" name="${id}" min="0" max="10000" step="any" inputmode="decimal" data-auto="1" value="${meal[id] || ''}"></label>`).join('')}
+      <button class="primary">Save changes</button></form>`;
+  editSheet().showModal();
+}
+document.addEventListener('click', e => {
+  if (e.target.id === 'edit') return e.target.close();
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.editmeal) openEdit(t.dataset.editmeal);
+  else if (t.dataset.closeedit) editSheet().close();
+});
+// app.js redraws the screen after this; this listener was added first.
+document.addEventListener('submit', e => {
+  const f = e.target;
+  if (f.dataset.form !== 'editmeal') return;
+  const key = f.dataset.key, old = get(key), v = Object.fromEntries(new FormData(f));
+  if (old && v.name.trim()) {
+    const meal = { ...old, ...(f.extras || {}), name: v.name.trim(), items: v.items.trim() };
+    MACROS.forEach(([id]) => { meal[id] = Math.max(0, +v[id] || 0); });
+    // something already eaten also has to move the day's totals
+    if (key.startsWith('eaten|')) { addToDay(old.date, old, -1); addToDay(meal.date, meal, 1); }
+    set(key, meal);
+  }
+  editSheet().close();
+});
