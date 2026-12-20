@@ -106,9 +106,24 @@ function parseMeal(text) {
   }).flat().filter(Boolean);
 }
 
+// Your own saved meals, found by name anywhere in the text. The longest name goes first.
+function takeSaved(text) {
+  let rest = text.toLowerCase();
+  const parts = [];
+  savedMeals().filter(m => MACROS.some(([id]) => m[id])).sort((a, b) => b.name.length - a.name.length).forEach(meal => {
+    const name = meal.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    rest = rest.replace(new RegExp(`(^|[^a-z0-9])(?:(\\d+(?:\\.\\d+)?)\\s*(?:x\\s*)?)?${name}(?![a-z0-9])`, 'g'), (all, before, count) => {
+      parts.push({ meal, count: +count || 1 });
+      return before + ',';
+    });
+  });
+  return { parts, rest };
+}
+
 function estimate(text) {
-  const parts = parseMeal(text), used = parts.filter(p => p.row);
-  const totals = Object.fromEntries(FOOD_KEYS.map((key, i) => [key, Math.round(used.reduce((s, p) => s + (p.row[i + 1] || 0) * p.grams / 100, 0) * 10) / 10]));
+  const saved = takeSaved(text), parts = [...saved.parts, ...parseMeal(saved.rest)], used = parts.filter(p => p.meal || p.row);
+  const amount = (p, key, i) => (p.meal ? (p.meal[key] || 0) * p.count : (p.row[i + 1] || 0) * p.grams / 100);
+  const totals = Object.fromEntries(FOOD_KEYS.map((key, i) => [key, Math.round(used.reduce((s, p) => s + amount(p, key, i), 0) * 10) / 10]));
   return { parts, used, totals };
 }
 
@@ -138,7 +153,7 @@ function autofill(form) {
       if (used.length) box.dataset.auto = '1'; else delete box.dataset.auto;
     });
     form.extras = used.length ? Object.fromEntries(EXTRAS.map(([id]) => [id, totals[id]])) : null;
-    note(form).innerHTML = parts.map(p => (p.row ? `<p>${Math.round(p.grams)} g ${esc(p.row[0])}</p>` : `<p>Not found, so not counted: ${esc(p.words)}</p>`)).join('')
+    note(form).innerHTML = parts.map(p => (p.meal ? `<p>${p.count} &times; your saved meal: ${esc(p.meal.name)}</p>` : p.row ? `<p>${Math.round(p.grams)} g ${esc(p.row[0])}</p>` : `<p>Not found, so not counted: ${esc(p.words)}</p>`)).join('')
       + (used.length ? '<p>An estimate. Change the words, add grams, or type over any figure.</p>' : '');
   }).catch(() => { note(form).textContent = 'The food tables could not be loaded, so type the figures in.'; });
 }

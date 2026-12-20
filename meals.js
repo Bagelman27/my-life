@@ -42,7 +42,8 @@ function mealsCard() {
   return card('Meals', `${rows ? `<p class="muted">Eaten today: ${describe(total)}${micro ? '. Also ' + micro : ''}</p>${rows}` : empty('Nothing logged today. Meals you add fill in your calories and protein.') + (saved.length ? '' : startButton('meal', 'Add your first meal'))}
     ${before.length ? `<div class="btns"><button data-yesterday="1">Same as yesterday (${before.length})</button></div>` : ''}
     ${library ? `<p class="muted">Your meals, latest first</p><div class="scroll">${library}</div>` : ''}
-    ${foodBuilder()}<form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal, such as 2 eggs and toast">
+    ${foodBuilder()}<form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal, such as 2 eggs and toast" list="saved-names" autocomplete="off">
+      <datalist id="saved-names">${saved.map(m => `<option value="${esc(m.name)}"></option>`).join('')}</datalist>
       <input class="macro" type="number" name="calories" min="0" max="10000" step="any" inputmode="decimal" placeholder="kcal" aria-label="Calories">
       <input class="macro" type="number" name="protein" min="0" max="1000" step="any" inputmode="decimal" placeholder="protein g" aria-label="Protein in grams">
       <input class="macro" type="number" name="carbs" min="0" max="2000" step="any" inputmode="decimal" placeholder="carbs g" aria-label="Carbs in grams">
@@ -112,9 +113,10 @@ document.addEventListener('submit', e => {
   if (f.dataset.form === 'meal') {
     const name = v.name.trim();
     if (!name) return;
-    const meal = { ...(f.extras || {}), name, items: v.items.trim() };
-    MACROS.forEach(([id]) => { meal[id] = Math.max(0, +v[id] || 0); });
     const same = savedMeals().find(m => m.name.toLowerCase() === name.toLowerCase());
+    // typing a saved meal's name must not wipe the ingredients it was saved with
+    const meal = { ...(f.extras || {}), name, items: v.items.trim() || (same && same.items) || '' };
+    MACROS.forEach(([id]) => { meal[id] = Math.max(0, +v[id] || 0); });
     set(same ? same.key : 'meal|' + newId(), meal);
     if (!e.submitter || e.submitter.value !== 'save') eat(meal, today());
   } else if (f.dataset.form === 'plan') {
