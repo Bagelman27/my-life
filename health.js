@@ -1,0 +1,137 @@
+// Rings, sleep gauge and stages, long-range trends, baselines and the Apple Health paste.
+// Loaded before app.js; everything here runs only when app.js calls it.
+const ring = (pct, full) => `<svg class="ring ${full ? 'full' : ''}" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" pathLength="100"/><circle class="fill" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/></svg>`;
+const hours = min => `${Math.floor(Math.round(min) / 60)} h ${Math.round(min) % 60} min`;
+
+// ---- Sleep ----
+const STAGES = [['awake', 'Awake'], ['rem', 'REM'], ['core', 'Core'], ['deep', 'Deep'], ['asleep', 'Asleep']];
+const minutesOf = (parts, stage) => parts.filter(p => p[0] === stage).reduce((s, p) => s + p[2], 0);
+const nights = () => list('sleep').sort((a, b) => a.id.localeCompare(b.id));
+
+function sleepCard() {
+  const target = metric(METRICS.find(m => m.id === 'sleep')).target;
+  const slept = dayVal(today(), 'sleep'), pct = Math.min(100, target ? slept / target * 100 : 0);
+  const gauge = `<div class="gauge"><svg viewBox="0 0 120 66" role="img" aria-label="Last night ${slept || 'no'} hours of ${target}">
+    <path d="M10 60a50 50 0 0 1 100 0" pathLength="100"/><path class="fill" d="M10 60a50 50 0 0 1 100 0" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/></svg>
+    <strong>${slept ? slept + ' h' : 'No entry'}</strong><span class="muted">of ${target} h last night</span></div>`;
+  const all = nights(), last = all[all.length - 1];
+  if (!last) return card('Sleep', gauge + empty('Sleep stages appear here after you paste data from Apple Health. They need a watch that records them.'));
+  const from = Math.min(...last.parts.map(p => p[1])), span = Math.max(...last.parts.map(p => p[1] + p[2])) - from || 1;
+  const shown = STAGES.filter(([id]) => minutesOf(last.parts, id));
+  const lanes = shown.map(([id, name]) => `<div class="lane"><span>${name}</span><div>${last.parts.filter(p => p[0] === id).map(p => `<i class="s-${id}" style="left:${((p[1] - from) / span * 100).toFixed(2)}%;width:${(p[2] / span * 100).toFixed(2)}%"></i>`).join('')}</div><span class="muted">${hours(minutesOf(last.parts, id))}</span></div>`).join('');
+  const recent = all.slice(-14), longest = Math.max(...recent.map(n => n.parts.reduce((s, p) => s + p[2], 0)));
+  const bars = recent.map(n => `<div title="${nice(n.id)}">${STAGES.map(([id]) => { const m = minutesOf(n.parts, id); return m ? `<i class="s-${id}" style="height:${(m / longest * 100).toFixed(1)}%"></i>` : ''; }).join('')}</div>`).join('');
+  return card('Sleep', `${gauge}<p class="muted">Stages, night ending ${nice(last.id)}</p>${lanes}
+    ${recent.length > 1 ? `<p class="muted">Last ${recent.length} recorded nights</p><div class="nights" role="img" aria-label="Sleep stages for the last ${recent.length} recorded nights">${bars}</div>` : ''}`);
+}
+
+// ---- Trends and baselines ----
+const SERIES = [['weight', 'Weight', 'kg'], ['sleep', 'Sleep', 'h'], ['steps', 'Steps', ''], ['water', 'Water', 'ml'], ['protein', 'Protein', 'g'], ['calories', 'Calories', 'kcal']];
+const RANGES = [[30, '1 month'], [90, '3 months'], [365, '1 year']];
+let trendId = 'weight', trendDays = 90;
+
+// Logged values only, oldest first, between `back` and `until` days ago.
+function points(id, back, until = 0) {
+  const out = [];
+  for (let i = back - 1; i >= until; i--) {
+    const date = iso(addDays(new Date(), -i));
+    const y = id === 'weight' ? (get('weight|' + date) || {}).kg : dayVal(date, id);
+    if (y) out.push({ x: date, y });
+  }
+  return out;
+}
+const chips = (kind, options, chosen) => `<div class="chips">${options.map(([id, name]) => `<button data-${kind}="${id}" aria-pressed="${id === chosen}">${name}</button>`).join('')}</div>`;
+function trendCard() {
+  const unit = SERIES.find(s => s[0] === trendId)[2];
+  return card('Trends', `${chips('trend', SERIES, trendId)}${chips('range', RANGES, trendDays)}${chart(points(trendId, trendDays), unit)}`);
+}
+function baselineCard() {
+  const average = ps => ps.reduce((s, p) => s + p.y, 0) / ps.length;
+  const show = (n, unit) => `${unit === 'h' || unit === 'kg' ? n.toFixed(1) : Math.round(n)} ${unit}`;
+  const rows = SERIES.map(([id, name, unit]) => {
+    const week = points(id, 7), usual = points(id, 67, 7); // this week against the 60 days before it
+    if (!week.length || usual.length < 3) return '';
+    const now = average(week), before = average(usual), diff = now - before;
+    const same = show(Math.abs(diff), unit) === show(0, unit); // no visible difference
+    return `<div class="row"><span class="grow">${name}<br><span class="muted">usually ${show(before, unit)}</span></span><span class="versus"><strong>${show(now, unit)}</strong><span class="muted">${same ? 'about the same' : show(Math.abs(diff), unit) + (diff > 0 ? ' higher' : ' lower')}</span></span></div>`;
+  }).join('');
+  return card('This week against your usual', rows || empty('Appears once you have entries this week and at least three from the two months before.'));
+}
+
+// ---- Apple Health paste ----
+// One item per line:  steps,8500   weight,75.2   steps,2026-12-19,8500   Deep,<start>,<end>
+function readHealth(text) {
+  const days = [], sleep = {};
+  let skipped = 0;
+  text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
+    const bits = line.split(/\s*[,;\t]\s*/), name = bits[0].toLowerCase();
+    const stage = /deep/.test(name) ? 'deep' : /rem/.test(name) ? 'rem' : /core/.test(name) ? 'core' : /awake/.test(name) ? 'awake' : /asleep/.test(name) ? 'asleep' : null;
+    if (stage && bits.length === 3) {
+      const start = new Date(bits[1]), end = new Date(bits[2]), min = (end - start) / 60000;
+      if (!(min > 0 && min < 1440)) return void skipped++;
+      const night = iso(new Date(end.getTime() + 6 * 3600000)); // anything ending after 18:00 is the next night
+      (sleep[night] = sleep[night] || []).push([stage, Math.round((start - fromIso(night)) / 60000), Math.round(min)]);
+      return;
+    }
+    if (/in ?bed/.test(name)) return;
+    const date = bits.length === 3 ? bits[1] : today(), value = parseFloat(bits[bits.length - 1]);
+    const limit = { steps: 200000, weight: 400, sleep: 24, water: 20000, protein: 1000, calories: 20000 }[name];
+    if (!limit || !/^\d{4}-\d\d-\d\d$/.test(date) || !(value > 0 && value <= limit)) return void skipped++;
+    days.push([name, date, value]);
+  });
+  return { days, sleep, skipped };
+}
+// Minutes actually asleep, counting overlapping records (watch and phone) once.
+function asleepMinutes(parts) {
+  let total = 0, end = -Infinity;
+  parts.filter(p => p[0] !== 'awake').sort((a, b) => a[1] - b[1]).forEach(([, start, min]) => {
+    total += Math.max(0, start + min - Math.max(start, end));
+    end = Math.max(end, start + min);
+  });
+  return total;
+}
+function saveHealth(text) {
+  const { days, sleep, skipped } = readHealth(text);
+  days.forEach(([name, date, value]) => (name === 'weight' ? set('weight|' + date, { kg: value }) : set(`day|${date}|${name}`, value)));
+  let saved = 0;
+  Object.entries(sleep).forEach(([night, found]) => {
+    // the plain "asleep" records only matter when there are no stages
+    const staged = found.some(p => ['deep', 'rem', 'core'].includes(p[0]));
+    const parts = found.filter(p => !(staged && p[0] === 'asleep'));
+    const old = get('sleep|' + night);
+    if (old && asleepMinutes(old.parts) > asleepMinutes(parts)) return; // don't replace a whole night with a cut-off one
+    saved++;
+    set('sleep|' + night, { parts });
+    set(`day|${night}|sleep`, Math.round(asleepMinutes(parts) / 6) / 10);
+  });
+  return `${days.length} figures and ${saved} nights added${skipped ? `, ${skipped} lines not understood` : ''}`;
+}
+function healthImportCard() {
+  return card('Apple Health', `<p class="muted">Run your Shortcut on the iPhone, then tap the button.</p>
+    <div class="btns"><button class="primary" data-health="paste">Paste from Apple Health</button></div>
+    <details><summary>Paste by hand, or set up the Shortcut</summary>
+      <textarea id="health-text" aria-label="Health data" placeholder="steps,8500"></textarea><div class="btns"><button data-health="box">Add this</button></div>
+      <ol class="muted"><li>In Shortcuts, make a new shortcut.</li>
+      <li>Add Find Health Samples: type Steps, Start Date is today. Add Calculate Statistics: Sum. Add a Text action reading steps, then a comma, then that result. If you wear a watch, filter to one source so steps aren't counted twice.</li>
+      <li>Add Find Health Samples: type Sleep, Start Date is in the last 1 day. Add Repeat with Each, and inside it a Text action reading Value, Start Date, End Date separated by commas, with both dates in ISO 8601 format including the time.</li>
+      <li>Put both results in one Text action on separate lines, then add Copy to Clipboard.</li></ol></details>`);
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.trend) trendId = d.trend;
+  else if (d.range) trendDays = +d.range;
+  else if (d.health) {
+    let text = d.health === 'box' ? $('#health-text').value : '';
+    if (d.health === 'paste') {
+      try { text = await navigator.clipboard.readText(); }
+      catch (err) { return status('Could not read the clipboard. Paste into the box below instead.'); }
+    }
+    const result = saveHealth(text);
+    render();
+    return status(result);
+  }
+  else return;
+  render();
+});

@@ -3,8 +3,8 @@
   "short_name": "My Life",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#14213D",
-  "theme_color": "#14213D",
+  "background_color": "#0a1020",
+  "theme_color": "#0a1020",
   "icons": [
     { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }

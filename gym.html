@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="Jump block">
 <title>24-week jump block tracker</title>
 <style>
-:root{--bg:#EDF0F3;--surface:#fff;--ink:#14213D;--muted:#5B6780;--line:#CDD4DE;--accent:#F2A900;--accent-soft:#FFF1C7;--good:#1F7A4D;--on-good:#fff;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0E1726;--surface:#16223A;--ink:#E7ECF3;--muted:#93A0B8;--line:#2A3A57;--accent:#F5B82E;--accent-soft:#3A3217;--good:#4CC38A;--on-good:#0E1726;color-scheme:dark}}
+:root{--bg:#e9edf4;--surface:#fff;--ink:#101b33;--muted:#4e5a73;--line:#dbe0ea;--accent:#F2A900;--accent-soft:#FFF1C7;--good:#1F7A4D;--on-good:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1020;--surface:#141d33;--ink:#eef1f8;--muted:#a3aec6;--line:#27334f;--accent:#F5B82E;--accent-soft:#3A3217;--good:#4CC38A;--on-good:#0E1726;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:640px;margin:0 auto;padding:16px 14px 64px}
@@ -21,7 +21,7 @@ h1{font-size:1.05rem;margin:0;font-weight:700;color:var(--muted)}
 .wk .num{font-size:2.8rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .wk .of{color:var(--muted);font-weight:600}
 .steps{display:flex;gap:8px}
-.step{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:1.3rem;cursor:pointer}
+.step{width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:.9rem;cursor:pointer}
 .step:disabled{opacity:.35}
 .clock{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .ph{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
@@ -39,7 +39,7 @@ h1{font-size:1.05rem;margin:0;font-weight:700;color:var(--muted)}
 .stitle{font-size:1.5rem;font-weight:800;margin:0 0 2px}
 .intro{color:var(--muted);margin:0 0 12px;font-size:.92rem}
 .ex{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
-.ex.complete{border-color:var(--good);box-shadow:inset 3px 0 0 var(--good)}
+.ex.complete{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
 .exhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .exname{background:none;border:0;padding:0;color:var(--ink);text-align:left;font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer;text-decoration:underline dotted var(--line);text-underline-offset:4px}
 .rx{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.1rem;white-space:nowrap}
@@ -56,7 +56,7 @@ h1{font-size:1.05rem;margin:0;font-weight:700;color:var(--muted)}
 input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-height:42px;font-variant-numeric:tabular-nums}
 input::placeholder{color:var(--muted);opacity:.7}
 input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tk{width:44px;height:42px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:1.1rem;cursor:pointer}
+.tk{width:36px;height:34px;justify-self:center;align-self:center;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:.9rem;cursor:pointer}
 .tk.on{background:var(--good);border-color:var(--good);color:var(--on-good)}
 .hist{margin-top:8px;font-size:.86rem;color:var(--muted);font-variant-numeric:tabular-nums;border-top:1px solid var(--line);padding-top:6px}
 .hist div{padding:2px 0}
@@ -99,7 +99,7 @@ select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(-
 .nrow{display:grid;grid-template-columns:2.6rem repeat(4,1fr);gap:6px;align-items:center;justify-items:center}
 .nrow .n{justify-self:start;line-height:1.1}
 .nh{font-size:.7rem;text-align:center;overflow-wrap:anywhere;line-height:1.1}
-.nrow .tk{width:100%;max-width:44px}
+.nrow .tk{width:100%;max-width:36px}
 .nrow small{color:var(--muted);font-size:.72rem}
 .skip{color:var(--muted)}
 .exname.plain{text-decoration:none;cursor:default}

@@ -49,7 +49,7 @@ function metricRow(m, date) {
   const v = dayVal(date, m.id);
   if (m.check) return `<div class="row"><span class="grow">${m.name}</span><button class="tick ${v ? 'on' : ''}" data-check="day|${date}|${m.id}" aria-pressed="${!!v}" aria-label="${m.name}">${ic('check')}</button></div>`;
   const pct = Math.min(100, m.target ? v / m.target * 100 : 0);
-  return `<div class="row metric"><div class="grow"><div class="name">${m.name} <span class="${pct >= 100 ? 'done' : ''}">${v || 0} <small>of ${m.target} ${m.unit}</small></span></div><div class="bar"><i class="${pct >= 100 ? 'full' : ''}" style="width:${pct}%"></i></div></div>
+  return `<div class="row metric"><div class="grow"><div class="name">${m.name} <span class="${pct >= 100 ? 'done' : ''}">${v || 0} <small>of ${m.target} ${m.unit}</small></span></div></div>${ring(pct, pct >= 100)}
     ${(m.quick || []).map(q => `<button data-add="day|${date}|${m.id}" data-n="${q}">+${q}</button>`).join('')}
     <input type="number" inputmode="decimal" min="0" step="any" data-set="day|${date}|${m.id}" value="${v || ''}" aria-label="${m.name} total" placeholder="total"></div>`;
 }
@@ -96,7 +96,7 @@ function chart(points, unit) {
   const ys = points.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
   const t0 = fromIso(points[0].x), t1 = fromIso(points[points.length - 1].x) - t0 || 1;
   const xy = points.map(p => `${(8 + (fromIso(p.x) - t0) / t1 * 304).toFixed(1)},${(92 - (p.y - lo) / span * 76).toFixed(1)}`);
-  return `<svg viewBox="0 0 320 112" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><polyline points="${xy.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="3"/>${xy.map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
+  return `<svg viewBox="0 0 320 112" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><polyline points="${xy.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="3"/>${(points.length > 45 ? [] : xy).map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
     <g fill="var(--muted)" font-size="10"><text x="8" y="10">${hi} ${unit}</text><text x="8" y="108">${lo} ${unit}</text><text x="312" y="108" text-anchor="end">latest ${ys[ys.length - 1]}</text></g></svg>`;
 }
 
@@ -112,9 +112,10 @@ function healthView() {
   const weights = list('weight').map(w => ({ x: w.id, y: w.kg })).sort((a, b) => a.x.localeCompare(b.x));
   const s = score(7);
   return `<div class="grid">${card('Today', checklist(today()))}
-    ${card('Body weight', `${chart(weights, 'kg')}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg today"><button class="primary">Save weight</button></form>`)}
+    ${sleepCard()}${trendCard()}${baselineCard()}
+    ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg today"><button class="primary">Save weight</button></form>`)}
     ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met.')}${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
-    ${jumpCard()}</div>`;
+    ${healthImportCard()}${jumpCard()}</div>`;
 }
 
 // ---- Gym on the Today screen ----
@@ -173,7 +174,7 @@ function minervaCard() {
 const tasks = () => list('school').concat(minervaTasks()).sort((a, b) => a.done - b.done || a.due.localeCompare(b.due));
 function taskRow(t) {
   const late = !t.done && t.due < today();
-  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button><span class="grow ${t.done ? 'struck' : ''}">${esc(shortTitle(t.title))}${t.course ? ` <span class="muted">${esc(t.course)}</span>` : ''}</span><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}</span>${t.minerva ? '' : `<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button>`}</div>`;
+  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button><span class="grow ${t.done ? 'struck' : ''}">${esc(shortTitle(t.title))}<br><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}${t.course ? ', ' + esc(t.course) : ''}</span></span>${t.minerva ? '' : `<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button>`}</div>`;
 }
 function links(group) {
   const rows = list('link').filter(l => l.group === group);
