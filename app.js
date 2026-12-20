@@ -236,23 +236,32 @@ function calendarView() {
     ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.') + startButton('todo', 'Add a to-do'))
       + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional"><button class="primary">Add</button></form>'
       + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}
-    ${card('Apple and other calendars', `<p class="muted">To link Apple Calendar, make the calendar public on your iPhone and paste its webcal link. Anyone with that link can read it.</p>
-      <form data-form="apple"><input type="text" name="url" required placeholder="webcal:// link" aria-label="Apple calendar link" value="${esc(get('cfg|apple', ''))}"><button class="primary">Save and refresh</button></form>
+    ${card('Apple and other calendars', `<p class="muted">Paste calendar links here, one per line: a public Apple calendar (webcal) or your Leeds timetable. Treat these links as private.</p>
+      <form data-form="apple"><textarea name="url" required rows="3" placeholder="One link per line" aria-label="Calendar links">${esc(get('cfg|apple', ''))}</textarea><button class="primary">Save and refresh</button></form>
       <p class="muted">Or load a calendar file (.ics). Loading a new one replaces the last.</p>
       <label class="btn">Load calendar file<input type="file" accept=".ics,text/calendar" data-file="ics" hidden></label>
-      ${imp ? `<p class="muted">Loaded ${imp.events.length} events on ${nice(imp.at)}.</p>` : ''}`)}</div></div>`;
+      ${imp ? `<p class="muted">${esc(imp.note || `Loaded ${imp.events.length} events`)}. Last tried ${nice(imp.at)}.</p>` : ''}`)}</div></div>`;
 }
 
-// An Apple calendar published by link. It arrives through the same small server function as Minerva.
-async function refreshApple(force) {
-  const url = get('cfg|apple'), last = get('cal|import');
-  if (!url || !auth() || !navigator.onLine || (!force && last && Date.now() - (last.synced || 0) < 6 * 3600000)) return;
-  try {
-    const found = parseICS(await fetchMinerva(url), iso(addDays(new Date(), -7)), iso(addDays(new Date(), 200)));
-    set('cal|import', { at: today(), synced: Date.now(), events: found.slice(0, 1500) });
-    status(`Apple calendar: ${found.length} events`);
-    if (!document.activeElement.matches('input,textarea,select')) render();
-  } catch (e) { status('Apple calendar failed: ' + e.message); }
+// Calendars published by link (Apple, university timetable), one link per line.
+// They arrive through the same small server function as Minerva.
+async function refreshLinked(force) {
+  const links = (get('cfg|apple') || '').split(/\s+/).filter(Boolean), last = get('cal|import', { events: [] });
+  if (!links.length || !auth() || !navigator.onLine || (!force && Date.now() - (last.synced || 0) < 6 * 3600000)) return;
+  const events = [], problems = [];
+  for (const [i, url] of links.entries()) {
+    try {
+      const text = await fetchMinerva(url);
+      events.push(...parseICS(text, iso(addDays(new Date(), -7)), iso(addDays(new Date(), 200))).map(e => ({ ...e, src: url })));
+    } catch (e) {
+      problems.push(`Link ${i + 1}: ${e.message}`);
+      events.push(...last.events.filter(e => e.src === url)); // keep what it gave last time
+    }
+  }
+  const note = problems.join('. ') || `${events.length} events from ${links.length} link${links.length > 1 ? 's' : ''}`;
+  set('cal|import', { at: today(), synced: Date.now(), events: events.slice(0, 1500), note });
+  status(problems.length ? 'Calendar failed: ' + note : note);
+  if (!document.activeElement.matches('input,textarea,select')) render();
 }
 
 // ---- Poker ----
@@ -533,7 +542,7 @@ document.addEventListener('submit', async e => {
   else if (kind === 'apple') {
     set('cfg|apple', v.url.trim());
     if (!auth()) status('Link saved. It refreshes once sync is set up.');
-    else await refreshApple(true);
+    else await refreshLinked(true);
   }
   else if (kind === 'weight') set('weight|' + today(), { kg: +v.kg });
   else if (kind === 'start') set('cfg|start', v.start);
@@ -563,7 +572,7 @@ window.addEventListener('hashchange', () => {
 });
 window.addEventListener('storage', e => { if (e.key === GYM_KEY && captureGym()) onChange(); });
 window.addEventListener('online', doSync);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); doSync().then(() => { refreshMinerva(); refreshApple(); }); } else { if (captureGym() || timer) doSync(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); doSync().then(() => { refreshMinerva(); refreshLinked(); }); } else { if (captureGym() || timer) doSync(); } });
 $('#gym').addEventListener('load', () => { gymShown = ''; captureGym(); if (tab === 'today' || tab === 'gym') render(); });
 
 // First run: a few starting links, with u = 1 so anything from another device wins.
@@ -575,4 +584,4 @@ persist();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
-doSync().then(() => { refreshMinerva(); refreshApple(); });
+doSync().then(() => { refreshMinerva(); refreshLinked(); });
