@@ -236,8 +236,8 @@ function calendarView() {
     ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.') + startButton('todo', 'Add a to-do'))
       + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional"><button class="primary">Add</button></form>'
       + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}
-    ${card('Apple and other calendars', `<p class="muted">Paste calendar links here, one per line: a public Apple calendar (webcal) or your Leeds timetable. Treat these links as private.</p>
-      <form data-form="apple"><textarea name="url" required rows="3" placeholder="One link per line" aria-label="Calendar links">${esc(get('cfg|apple', ''))}</textarea><button class="primary">Save and refresh</button></form>
+    ${card('Apple and other calendars', `<p class="muted">Add a public Apple calendar (webcal) or your Leeds timetable, one link at a time. Treat these links as private.</p>${linkList()}
+      <form data-form="apple"><input type="text" name="url" required placeholder="Paste a calendar link" aria-label="Calendar link"><button class="primary">Add link</button></form>
       <p class="muted">Or load a calendar file (.ics). Loading a new one replaces the last.</p>
       <label class="btn">Load calendar file<input type="file" accept=".ics,text/calendar" data-file="ics" hidden></label>
       ${imp ? `<p class="muted">${esc(imp.note || `Loaded ${imp.events.length} events`)}. Last tried ${nice(imp.at)}.</p>` : ''}`)}</div></div>`;
@@ -245,8 +245,24 @@ function calendarView() {
 
 // Calendars published by link (Apple, university timetable), one link per line.
 // They arrive through the same small server function as Minerva.
+const calendarLinks = () => (get('cfg|apple') || '').split(/\s+/).filter(Boolean);
+const linkName = url => (url.includes('icloud.com') ? 'Apple calendar' : url.includes('mytimetable') ? 'Leeds timetable' : 'Calendar');
+function linkList() {
+  const links = calendarLinks();
+  return links.map((url, i) => `<div class="row"><span class="grow">${linkName(url)}<br><span class="muted">link ending ${esc(url.slice(-6))}</span></span>${removeButton('data-unlink', i, linkName(url))}</div>`).join('')
+    + (links.length ? '<div class="btns"><button data-relink="1">Refresh now</button></div>' : '');
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-unlink],[data-relink]');
+  if (!t) return;
+  if (t.dataset.relink) return refreshLinked(true);
+  const links = calendarLinks(), [gone] = links.splice(+t.dataset.unlink, 1), last = get('cal|import');
+  set('cfg|apple', links.join('\n'));
+  if (last) set('cal|import', { ...last, events: last.events.filter(ev => ev.src !== gone), note: 'Link removed' });
+  render();
+});
 async function refreshLinked(force) {
-  const links = (get('cfg|apple') || '').split(/\s+/).filter(Boolean), last = get('cal|import', { events: [] });
+  const links = calendarLinks(), last = get('cal|import', { events: [] });
   if (!links.length || !auth() || !navigator.onLine || (!force && Date.now() - (last.synced || 0) < 6 * 3600000)) return;
   const events = [], problems = [];
   for (const [i, url] of links.entries()) {
@@ -394,7 +410,7 @@ function render() {
     const here = id === 'more' ? current === 'more' : id === tab;
     return `<button class="${cls}" data-tab="${id}" ${here ? 'aria-current="page"' : ''}>${ic(id)}${name}${id === 'school' && late ? `<b class="badge" aria-label="${late} overdue">${late}</b>` : ''}</button>`;
   }).join('');
-  if (tab === 'today') $('#title').innerHTML = `Welcome back <span>${fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
+  if (tab === 'today') $('#title').innerHTML = `Today <span>${fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
   else $('#title').textContent = tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];
   $('#gym').hidden = tab !== 'gym';
   $('#fab').hidden = tab === 'gym';
@@ -540,7 +556,7 @@ document.addEventListener('submit', async e => {
     else await refreshMinerva(true);
   }
   else if (kind === 'apple') {
-    set('cfg|apple', v.url.trim());
+    set('cfg|apple', [...new Set([...calendarLinks(), ...v.url.split(/\s+/).filter(Boolean)])].join('\n'));
     if (!auth()) status('Link saved. It refreshes once sync is set up.');
     else await refreshLinked(true);
   }

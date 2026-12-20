@@ -66,12 +66,12 @@ function hero(date) {
   const water = ms.find(m => m.id === 'water');
   const columns = ms.filter(m => ['water', 'protein', 'calories'].includes(m.id) && m.target).map(m => {
     const v = dayVal(date, m.id), share = Math.min(1, v / m.target);
-    return `<div class="col"><span class="figure">${v} ${m.unit}</span><span class="label"><strong>${Math.round(share * 100)}%</strong> ${m.name}</span>${stripes(16, Math.round(share * 16))}</div>`;
+    return `<div class="col"><span class="figure">${v} ${m.unit}</span><span class="label"><strong>${Math.round(share * 100)}%</strong> ${m.name}</span>${v ? stripes(16, Math.round(share * 16)) : ''}</div>`;
   });
   const week = programmeWeek(get('cfg|start'), date);
   if (week >= 1 && week <= 24) columns.push(`<div class="col block"><span class="figure">Week ${week} of 24</span><span class="label">${PHASE_NAMES[Math.floor((week - 1) / 4)]}</span>${stripes(24, week - 1, week - 1)}</div>`);
   return `<section class="hero" aria-label="Today at a glance"><div class="total"><p>Targets met today</p><strong>${done}<span> of ${ms.length}</span></strong>
-    <p>Streak: <b>${streak()} days</b></p><div class="btns">${water ? `<button class="primary" data-add="day|${date}|water" data-n="${water.quick[0]}">+${water.quick[0]} ml water</button>` : ''}<button class="primary" data-tab="gym">Open gym</button></div></div>
+    <p>Streak: <b>${streak()} days</b></p><div class="btns">${water ? `<button class="primary" data-add="day|${date}|water" data-n="${water.quick[0]}">+${water.quick[0]} ml water</button>` : ''}<button data-tab="gym">Open gym</button></div></div>
     <div class="columns">${columns.join('')}</div></section>`;
 }
 // Last six weeks, a column for each weekday.

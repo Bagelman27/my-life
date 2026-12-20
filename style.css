@@ -273,9 +273,10 @@ a.row.area-calendar>svg:first-child{color:#2f74d0}
 }
 
 /* ===== the reference look ===== */
+body{font-variant-numeric:tabular-nums}
 h1{font-weight:400;letter-spacing:-.02em}
 h1 span{color:var(--muted)}
-.group>h2{font-weight:500;letter-spacing:-.01em}
+.group>h2{font-weight:500}
 .panel{border-radius:16px}
 button,.btn{border-radius:999px}
 button.primary{background:#fff;color:#000}
