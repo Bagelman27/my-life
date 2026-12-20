@@ -357,4 +357,9 @@ select{min-width:0}
 form[data-form=plan] select[name=meal]{flex:1 1 140px}
 .scroll{max-height:240px;overflow-y:auto}
 .plan .chips b{color:var(--accent-soft)}
-.plan .chips button[aria-pressed=true] b{color:var(--accent)}
+.plan .chips button[aria-pressed=true] b{color:var(--accent)}/* food tables */
+.builder input[type=search],.builder input[data-foodname]{width:100%;margin:8px 0}
+button.food{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin:4px 0;text-align:left;border-radius:14px}
+button.food .muted{font-size:.8rem}
+.builder input.grams{width:80px;flex:none}
+.builder .small{font-size:.75rem}

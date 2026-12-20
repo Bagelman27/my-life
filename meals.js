@@ -9,7 +9,7 @@ const eatenOn = date => list('eaten').filter(e => e.date === date);
 const plannedOn = date => list('plan').filter(p => p.date === date).sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
 const sumUp = rows => Object.fromEntries(MACROS.map(([id]) => [id, rows.reduce((s, r) => s + (r[id] || 0), 0)]));
 const describe = meal => MACROS.filter(([id]) => meal[id]).map(([id, unit]) => `${Math.round(meal[id])} ${unit}`).join(', ') || 'no figures';
-const figures = meal => Object.fromEntries(['name', 'items', ...MACROS.map(m => m[0])].map(k => [k, meal[k]]));
+const figures = meal => Object.fromEntries(['name', 'items', ...FOOD_KEYS].map(k => [k, meal[k]]));
 
 // The day's tiles are plain totals, so eating adds to them and removing takes the same amount off.
 function addToDay(date, meal, sign) {
@@ -36,11 +36,12 @@ const mealLine = (meal, extra) => `<div class="row"><span class="grow">${esc(mea
 
 function mealsCard() {
   const eaten = eatenOn(today()), total = sumUp(eaten), saved = savedMeals();
+  const micro = extrasText(Object.fromEntries(EXTRAS.map(([id]) => [id, eaten.reduce((s, m) => s + (m[id] || 0), 0)])));
   const rows = eaten.map(e => mealLine(e, '') + removeButton('data-uneat', e.key, e.name) + '</div>').join('');
   const library = saved.map(m => mealLine(m, '') + `<button data-eat="${m.key}">Ate this</button>${removeButton('data-del', m.key, m.name)}</div>`).join('');
-  return card('Meals', `${rows ? `<p class="muted">Eaten today: ${describe(total)}</p>${rows}` : empty('Nothing logged today. Meals you add fill in your calories and protein.')}
+  return card('Meals', `${rows ? `<p class="muted">Eaten today: ${describe(total)}${micro ? '. Also ' + micro : ''}</p>${rows}` : empty('Nothing logged today. Meals you add fill in your calories and protein.')}
     ${library ? `<p class="muted">Your meals</p><div class="scroll">${library}</div>` : ''}
-    <form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal name">
+    ${foodBuilder()}<form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal name">
       <input class="macro" type="number" name="calories" min="0" max="10000" step="any" inputmode="decimal" placeholder="kcal" aria-label="Calories">
       <input class="macro" type="number" name="protein" min="0" max="1000" step="any" inputmode="decimal" placeholder="protein g" aria-label="Protein in grams">
       <input class="macro" type="number" name="carbs" min="0" max="2000" step="any" inputmode="decimal" placeholder="carbs g" aria-label="Carbs in grams">
