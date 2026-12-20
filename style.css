@@ -375,3 +375,40 @@ h3.when:first-child{margin-top:0}
 @media (max-width:799px){#view{padding-bottom:72px}}
 @media (min-width:800px){#fab{bottom:24px;right:24px}#quick{margin:auto;border-radius:24px}}
 #quick form input:not([type=hidden]){flex:1;min-width:0}
+/* message bar, swipes, chart marker, fades */
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 160px);z-index:30;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);min-height:48px;padding:6px 8px 6px 18px;border-radius:999px;background:#fff;color:#000;font-weight:600;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+#toast button{min-height:36px;background:#000;color:#fff}
+@media (min-width:800px){#toast{bottom:24px}}
+#view .row:has(button[data-done],button[data-got],button[data-del],button[data-unneed]){touch-action:pan-y}
+#view .row.swipe-tick{background:color-mix(in srgb,var(--lime) 22%,transparent)}
+#view .row.swipe-remove{background:color-mix(in srgb,var(--bad) 26%,transparent)}
+svg .mark{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
+svg[data-points],.weekbars [title],.week-grid [title],.heat [title]{cursor:pointer}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+
+/* Today as a bento: tiles of different sizes, what is due first and largest */
+@media (max-width:799px){
+  #view[data-tab=today]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;align-content:start}
+  #view[data-tab=today]>*,#view[data-tab=today] .group{grid-column:1/-1}
+  #view[data-tab=today] .activity,#view[data-tab=today] .also{grid-column:auto;display:flex;flex-direction:column}
+  #view[data-tab=today] .activity>.panel,#view[data-tab=today] .also>.panel{flex:1}
+  #view[data-tab=today] .activity .week-grid{gap:3px}
+  #view[data-tab=today] .activity .week-grid i{height:18px;border-radius:4px}
+  #view[data-tab=today] .activity .week-grid span{font-size:0}
+  #view[data-tab=today] .activity .week-grid span::first-letter{font-size:.66rem}
+  #view[data-tab=today] .activity .legend{display:none}
+  #view[data-tab=today] .also a.row{gap:8px;font-size:.86rem}
+  #view[data-tab=today] .also a.row>.muted,#view[data-tab=today] .also a.row>svg:last-child{display:none}
+}
+@media (min-width:1100px){
+  #view[data-tab=today] .board,#view[data-tab=today] .cols{grid-template-columns:minmax(0,5fr) minmax(0,4fr) minmax(0,3fr);align-items:stretch}
+  #view[data-tab=today] .board .due{order:-1}
+  #view[data-tab=today] .due .count{font-size:2.2rem}
+  #view[data-tab=today] .due .row{flex:1;min-height:68px}
+  #view[data-tab=today] .due>.panel{display:flex;flex-direction:column}
+  #view[data-tab=today] .cols>div{display:flex;flex-direction:column;order:3}
+  #view[data-tab=today] .cols>div:nth-child(2){order:1}
+  #view[data-tab=today] .cols>div:nth-child(3){order:2}
+  #view[data-tab=today] .cols>div>.group:last-child{flex:1;display:flex;flex-direction:column}
+  #view[data-tab=today] .cols>div>.group:last-child>.panel{flex:1}
+}

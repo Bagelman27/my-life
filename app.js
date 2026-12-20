@@ -96,7 +96,7 @@ function chart(points, unit) {
   const ys = points.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
   const t0 = fromIso(points[0].x), t1 = fromIso(points[points.length - 1].x) - t0 || 1;
   const xy = points.map(p => `${(8 + (fromIso(p.x) - t0) / t1 * 304).toFixed(1)},${(92 - (p.y - lo) / span * 76).toFixed(1)}`);
-  return `<svg viewBox="0 0 320 112" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--lime)" stop-opacity=".28"/><stop offset="1" stop-color="var(--lime)" stop-opacity="0"/></linearGradient></defs><polygon points="${xy[0].split(',')[0]},96 ${xy.join(' ')} ${xy[xy.length - 1].split(',')[0]},96" fill="url(#area)"/><polyline points="${xy.join(' ')}" fill="none" stroke="var(--lime)" stroke-width="2" stroke-linejoin="round"/>${(points.length > 45 ? [] : xy).map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
+  return `<svg viewBox="0 0 320 112" data-points="${points.map(p => p.x + '|' + p.y).join(';')}" data-unit="${unit}" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--lime)" stop-opacity=".28"/><stop offset="1" stop-color="var(--lime)" stop-opacity="0"/></linearGradient></defs><polygon points="${xy[0].split(',')[0]},96 ${xy.join(' ')} ${xy[xy.length - 1].split(',')[0]},96" fill="url(#area)"/><polyline points="${xy.join(' ')}" fill="none" stroke="var(--lime)" stroke-width="2" stroke-linejoin="round"/>${(points.length > 45 ? [] : xy).map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
     <g fill="var(--muted)" font-size="10"><text x="8" y="10">${hi} ${unit}</text><text x="8" y="108">${lo} ${unit}</text><text x="312" y="108" text-anchor="end">latest ${ys[ys.length - 1]}</text></g></svg>`;
 }
 
@@ -136,7 +136,7 @@ function foodView() {
   const items = list('shop').sort((a, b) => a.got - b.got || a.name.localeCompare(b.name));
   const shown = items.filter(i => i.need);
   const usual = items.filter(i => !i.need && i.usual);
-  return `<div class="grid">${mealsCard()}${planCard()}${card('Shopping list', (shown.map(i => `<div class="row"><button class="tick ${i.got ? 'on' : ''}" data-got="${i.key}" aria-label="Got ${esc(i.name)}">${ic('check')}</button><span class="grow ${i.got ? 'struck' : ''}">${esc(i.name)}</span><button class="icon" data-usual="${i.key}" aria-pressed="${!!i.usual}" title="Keep as a regular">${ic('star', i.usual ? 'solid' : '')}</button><button class="icon" data-unneed="${i.key}" aria-label="Remove ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('The list is empty.'))
+  return `<div class="grid">${mealsCard()}${planCard()}${card('Shopping list', (shown.map(i => `<div class="row"><button class="tick ${i.got ? 'on' : ''}" data-got="${i.key}" aria-label="Got ${esc(i.name)}">${ic('check')}</button><span class="grow ${i.got ? 'struck' : ''}">${esc(i.name)}</span><button class="icon" data-usual="${i.key}" aria-pressed="${!!i.usual}" title="Keep as a regular">${ic('star', i.usual ? 'solid' : '')}</button><button class="icon" data-unneed="${i.key}" aria-label="Remove ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('The list is empty.') + startButton('shop', 'Add an item'))
     + `<form data-form="shop"><input type="text" name="name" required maxlength="80" placeholder="Add an item"><button class="primary">Add</button></form>${shown.some(i => i.got) ? '<div class="btns"><button data-clearbought="1">Clear ticked items</button></div>' : ''}`)}
     ${card('Regulars', usual.map(i => `<div class="row"><span class="grow">${esc(i.name)}</span><button data-need="${i.key}">Add to list</button><button class="icon" data-del="${i.key}" aria-label="Delete ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('Star an item to keep it here after you buy it.'))}</div>`;
 }
@@ -182,7 +182,7 @@ function links(group) {
     + `<form data-form="link" data-group="${group}"><input type="text" name="name" required placeholder="Name"><input type="url" name="url" required placeholder="https://…"><button>Add link</button></form>`;
 }
 function schoolView() {
-  return `<div class="split school">${card('Assignments and deadlines', (groupedTasks(tasks()) || empty('Nothing due.'))
+  return `<div class="split school">${card('Assignments and deadlines', (groupedTasks(tasks()) || empty('Nothing due.') + startButton('school', 'Add a deadline'))
     + '<form data-form="school"><input type="text" name="title" required placeholder="What is due"><input type="text" name="course" placeholder="Module"><input type="date" name="due" required><button class="primary">Add</button></form>')}
     <div class="rail">${minervaCard()}
     ${card('School sites', links('school'))}</div></div>`;
@@ -230,10 +230,10 @@ function calendarView() {
     + tasks().filter(t => t.due === calDay).map(taskRow).join('')
     + todos().filter(t => t.due === calDay).map(todoRow).join('');
   return `<div class="split month"><section class="group" aria-label="Month"><div class="panel">${monthGrid()}</div></section><div class="rail">
-    ${card(nice(calDay), (onDay || empty('Nothing on this day.'))
+    ${card(nice(calDay), (onDay || empty('Nothing on this day.') + startButton('event', 'Add an event'))
       + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><button class="primary">Add event</button></form>`)}
     ${card('Deadlines', groupedTasks(upcoming) || empty('No deadlines. Add them under School.'))}
-    ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.'))
+    ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.') + startButton('todo', 'Add a to-do'))
       + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional"><button class="primary">Add</button></form>'
       + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}
     ${card('Load a calendar', `<p class="muted">Load a calendar file (.ics), for example from Apple Calendar or Outlook. Loading a new file replaces the last one.</p>
@@ -375,6 +375,7 @@ function render() {
   $('#gym').hidden = tab !== 'gym';
   $('#fab').hidden = tab === 'gym';
   $('#view').hidden = tab === 'gym';
+  $('#view').dataset.tab = tab;
   if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); foldForms(); }
   else showCurrentWeek();
 }
@@ -534,7 +535,12 @@ document.addEventListener('submit', async e => {
   render();
 });
 
-window.addEventListener('hashchange', () => { tab = location.hash.slice(1); render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => {
+  const go = () => { tab = location.hash.slice(1); render(); window.scrollTo(0, 0); };
+  // a short cross-fade where the browser can do it
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go);
+  else go();
+});
 window.addEventListener('storage', e => { if (e.key === GYM_KEY && captureGym()) onChange(); });
 window.addEventListener('online', doSync);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); doSync().then(() => refreshMinerva()); } else { if (captureGym() || timer) doSync(); } });

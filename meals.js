@@ -39,7 +39,7 @@ function mealsCard() {
   const micro = extrasText(Object.fromEntries(EXTRAS.map(([id]) => [id, eaten.reduce((s, m) => s + (m[id] || 0), 0)])));
   const rows = eaten.map(e => mealLine(e, '') + removeButton('data-uneat', e.key, e.name) + '</div>').join('');
   const library = saved.map(m => mealLine(m, '') + `<button data-eat="${m.key}">Ate this</button>${removeButton('data-del', m.key, m.name)}</div>`).join('');
-  return card('Meals', `${rows ? `<p class="muted">Eaten today: ${describe(total)}${micro ? '. Also ' + micro : ''}</p>${rows}` : empty('Nothing logged today. Meals you add fill in your calories and protein.')}
+  return card('Meals', `${rows ? `<p class="muted">Eaten today: ${describe(total)}${micro ? '. Also ' + micro : ''}</p>${rows}` : empty('Nothing logged today. Meals you add fill in your calories and protein.') + (saved.length ? '' : startButton('meal', 'Add your first meal'))}
     ${before.length ? `<div class="btns"><button data-yesterday="1">Same as yesterday (${before.length})</button></div>` : ''}
     ${library ? `<p class="muted">Your meals, latest first</p><div class="scroll">${library}</div>` : ''}
     ${foodBuilder()}<form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal name">
@@ -66,7 +66,7 @@ function planCard() {
   const targets = ['calories', 'protein'].map(id => metric(METRICS.find(m => m.id === id))).filter(m => m.on);
   const summary = chosen.length ? `<p class="muted">Planned: ${targets.map(m => `${Math.round(total[m.id])} of ${m.target} ${m.id === 'calories' ? 'kcal' : 'g ' + m.name.toLowerCase()}`).join(', ')}</p>` : '';
   const form = saved.length ? `<form data-form="plan"><select name="slot" aria-label="Which meal of the day">${SLOTS.map(s => `<option>${s}</option>`).join('')}</select>
-      <select name="meal" aria-label="Meal">${saved.map(m => `<option value="${m.key}">${esc(m.name)}</option>`).join('')}</select><button class="primary">Add to plan</button></form>` : empty('Save a meal above, then plan it here.');
+      <select name="meal" aria-label="Meal">${saved.map(m => `<option value="${m.key}">${esc(m.name)}</option>`).join('')}</select><button class="primary">Add to plan</button></form>` : empty('Save a meal above, then plan it here.') + startButton('meal', 'Add a meal');
   const ingredients = days.some(d => plannedOn(d).some(p => p.items));
   return card('Meal plan', `<div class="chips">${chips}</div>${summary}${chosen.map(plannedRow).join('') || empty('Nothing planned for ' + nice(planDay) + '.')}${form}
     ${ingredients ? '<div class="btns"><button data-weekshop="1">Add this week\'s ingredients to shopping</button></div>' : ''}`, 'plan');
