@@ -154,13 +154,47 @@ function events(from, to) {
   return own.concat(imported).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 }
 const eventRow = (e, withDate) => `<div class="row"><span class="muted">${withDate ? nice(e.date) + ' ' : ''}${esc(e.time || 'all day')}</span><span class="grow">${esc(e.title)}</span>${e.key ? `<button data-del="${e.key}" aria-label="Delete ${esc(e.title)}">✕</button>` : ''}</div>`;
+let calMonth = today().slice(0, 7), calDay = today();
+const todos = () => list('todo').sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999'));
+function todoRow(t) {
+  const late = !t.done && t.due && t.due < today();
+  return `<div class="row"><button class="${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">✓</button><span class="grow ${t.done ? 'struck' : ''}">${esc(t.title)}</span>${t.due ? `<span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}</span>` : ''}<button data-del="${t.key}" aria-label="Delete ${esc(t.title)}">✕</button></div>`;
+}
+// Everything with a date between two days: events, unfinished deadlines and unfinished to-dos.
+function dated(from, to) {
+  const open = t => !t.done && t.due && t.due >= from && t.due <= to;
+  return events(from, to).map(e => ({ date: e.date, kind: 'event', title: e.title }))
+    .concat(tasks().filter(open).map(t => ({ date: t.due, kind: 'due', title: t.title })))
+    .concat(todos().filter(open).map(t => ({ date: t.due, kind: 'todo', title: t.title })));
+}
+function monthGrid() {
+  const first = fromIso(calMonth + '-01'), start = addDays(first, -((first.getDay() + 6) % 7));
+  const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const cells = Math.ceil(((first.getDay() + 6) % 7 + length) / 7) * 7;
+  const items = dated(iso(start), iso(addDays(start, cells - 1)));
+  let grid = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span class="dow">${d}</span>`).join('');
+  for (let i = 0; i < cells; i++) {
+    const day = iso(addDays(start, i)), mine = items.filter(x => x.date === day);
+    grid += `<button class="cell ${day.startsWith(calMonth) ? '' : 'other'} ${day === today() ? 'now' : ''} ${day === calDay ? 'sel' : ''}" data-day="${day}" aria-pressed="${day === calDay}" aria-label="${nice(day)}, ${mine.length} items">
+      <b>${fromIso(day).getDate()}</b>${mine.slice(0, 3).map(x => `<i class="${x.kind}">${esc(x.title)}</i>`).join('')}${mine.length > 3 ? `<small>+${mine.length - 3}</small>` : ''}</button>`;
+  }
+  return `<div class="monthbar"><button data-month="-1" aria-label="Previous month">‹</button><strong>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</strong><button data-month="1" aria-label="Next month">›</button></div>
+    <div class="cal">${grid}</div><p class="key"><i class="event"></i> Event <i class="due"></i> Deadline <i class="todo"></i> To-do</p>`;
+}
 function calendarView() {
-  const list14 = events(today(), iso(addDays(new Date(), 14))), imp = get('cal|import');
-  return `<div class="grid">${card('Next two weeks', (list14.map(e => eventRow(e, true)).join('') || empty('No events.'))
-    + '<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required><input type="time" name="time"><button class="primary">Add</button></form>')}
-    ${card('Outlook', `<p class="muted">Live Outlook sync is not built yet. Load a calendar file (.ics) and its events show here. Loading a new file replaces the last one.</p>
+  const imp = get('cal|import'), upcoming = tasks().filter(t => !t.done).slice(0, 8);
+  const onDay = events(calDay, calDay).map(e => eventRow(e)).join('')
+    + tasks().filter(t => t.due === calDay).map(taskRow).join('')
+    + todos().filter(t => t.due === calDay).map(todoRow).join('');
+  return `<div class="grid">${card('Calendar', monthGrid(), 'wide')}
+    ${card(nice(calDay), (onDay || empty('Nothing on this day.'))
+      + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><button class="primary">Add event</button></form>`)}
+    ${card('Deadlines', upcoming.map(taskRow).join('') || empty('No deadlines. Add them under School.'))}
+    ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.'))
+      + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional"><button class="primary">Add</button></form>'
+      + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}
+    ${card('Load a calendar', `<p class="muted">Load a calendar file (.ics), for example from Apple Calendar or Outlook. Loading a new file replaces the last one.</p>
       <label class="btn">Load calendar file<input type="file" accept=".ics,text/calendar" data-file="ics" hidden></label>
-      <a class="btn" href="https://outlook.live.com/calendar/" target="_blank" rel="noopener">Open Outlook</a>
       ${imp ? `<p class="muted">Loaded ${imp.events.length} events on ${nice(imp.at)}.</p>` : ''}`)}</div>`;
 }
 
@@ -207,6 +241,7 @@ function todayView() {
   return `<div class="grid">${card('Health', checklist(d))}${gymCards(d)}
     ${card('Today in your calendar', ev.map(e => eventRow(e)).join('') || empty('Nothing today.'))}
     ${card('School, next 7 days', due.map(taskRow).join('') || empty('Nothing due.'))}
+    ${card('Things to do', todos().filter(t => !t.done).slice(0, 6).map(todoRow).join('') || empty('Nothing to do. Add items under Calendar.'))}
     ${card('Also', `<div class="row"><span class="grow">Shopping items to buy</span><a class="btn" href="#food">${buy}</a></div><div class="row"><span class="grow">Poker drills due</span><a class="btn" href="#poker">${drills}</a></div>`)}</div>`;
 }
 
@@ -308,7 +343,10 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (d.tab) { location.hash = d.tab; return; }
-  if (d.check) set(d.check, get(d.check, 0) ? 0 : 1);
+  if (d.month) { const m = fromIso(calMonth + '-01'); calMonth = iso(new Date(m.getFullYear(), m.getMonth() + +d.month, 1)).slice(0, 7); }
+  else if (d.day) { calDay = d.day; calMonth = d.day.slice(0, 7); }
+  else if (d.cleardone) todos().filter(t => t.done).forEach(t => set(t.key, null));
+  else if (d.check) set(d.check, get(d.check, 0) ? 0 : 1);
   else if (d.add) set(d.add, get(d.add, 0) + +d.n);
   else if (d.got) set(d.got, { ...get(d.got), got: !get(d.got).got });
   else if (d.usual) set(d.usual, { ...get(d.usual), usual: !get(d.usual).usual });
@@ -398,6 +436,7 @@ document.addEventListener('submit', async e => {
   }
   else if (kind === 'school') set('school|' + newId(), { title: v.title, course: v.course, due: v.due, done: false });
   else if (kind === 'event') set('event|' + newId(), { title: v.title, date: v.date, time: v.time });
+  else if (kind === 'todo') set('todo|' + newId(), { title: v.title, due: v.due, done: false });
   else if (kind === 'study') set('study|' + newId(), { date: today(), min: +v.min, note: v.note });
   else if (kind === 'link') set('link|' + newId(), { group: f.dataset.group, name: v.name, url: v.url });
   else if (kind === 'signin') {

@@ -51,3 +51,19 @@ svg{width:100%;height:auto;display:block}
   #gym{height:calc(100vh - 90px)}
 }
 @media (max-width:799px){#nav{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}#nav button{font-size:.75rem;min-height:44px;padding:2px 0}#nav button span{display:inline;font-size:1rem;margin-right:4px}#page{padding-bottom:130px}#gym{height:calc(100vh - 185px);height:calc(100dvh - 185px)}}
+.monthbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.dow{text-align:center;color:var(--muted);font-size:.75rem}
+.cal .cell{flex-direction:column;justify-content:flex-start;align-items:stretch;gap:2px;min-height:58px;padding:3px;border-radius:7px;background:var(--bg);overflow:hidden}
+.cell b{font-size:.8rem}
+.cell.other{opacity:.45}
+.cell.now b{background:var(--accent);color:#14213D;border-radius:999px;align-self:center;min-width:1.6em}
+.cell.sel{border:2px solid var(--accent)}
+.cell i,.key i{display:block;height:5px;border-radius:3px;font-style:normal;font-size:0;overflow:hidden}
+.cell small{font-size:.65rem;color:var(--muted)}
+i.event{background:var(--muted)}
+i.due{background:var(--bad)}
+i.todo{background:var(--accent)}
+.key{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.8rem;margin:8px 0 0}
+.key i{width:14px}
+@media (min-width:800px){.cal .cell{min-height:88px}.cell i{height:auto;font-size:.68rem;padding:1px 4px;white-space:nowrap;text-overflow:ellipsis;color:#fff;text-align:left}.cell i.todo{color:#14213D}}
