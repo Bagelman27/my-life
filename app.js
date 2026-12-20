@@ -182,7 +182,7 @@ function links(group) {
     + `<form data-form="link" data-group="${group}"><input type="text" name="name" required placeholder="Name"><input type="url" name="url" required placeholder="https://…"><button>Add link</button></form>`;
 }
 function schoolView() {
-  return `<div class="split school">${card('Assignments and deadlines', (tasks().map(taskRow).join('') || empty('Nothing due.'))
+  return `<div class="split school">${card('Assignments and deadlines', (groupedTasks(tasks()) || empty('Nothing due.'))
     + '<form data-form="school"><input type="text" name="title" required placeholder="What is due"><input type="text" name="course" placeholder="Module"><input type="date" name="due" required><button class="primary">Add</button></form>')}
     <div class="rail">${minervaCard()}
     ${card('School sites', links('school'))}</div></div>`;
@@ -232,7 +232,7 @@ function calendarView() {
   return `<div class="split month"><section class="group" aria-label="Month"><div class="panel">${monthGrid()}</div></section><div class="rail">
     ${card(nice(calDay), (onDay || empty('Nothing on this day.'))
       + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><button class="primary">Add event</button></form>`)}
-    ${card('Deadlines', upcoming.map(taskRow).join('') || empty('No deadlines. Add them under School.'))}
+    ${card('Deadlines', groupedTasks(upcoming) || empty('No deadlines. Add them under School.'))}
     ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.'))
       + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional"><button class="primary">Add</button></form>'
       + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}
@@ -293,7 +293,7 @@ const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">
 const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 function todayView() {
   const d = today(), ev = events(d, d), open = todos().filter(t => !t.done);
-  return `${hero(d)}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
+  return `${summaryLine()}${hero(d)}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
     <div>${todaysMeals()}${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
     ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
     ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
@@ -373,6 +373,7 @@ function render() {
   if (tab === 'today') $('#title').innerHTML = `Welcome back <span>${fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
   else $('#title').textContent = tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];
   $('#gym').hidden = tab !== 'gym';
+  $('#fab').hidden = tab === 'gym';
   $('#view').hidden = tab === 'gym';
   if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); foldForms(); }
   else showCurrentWeek();

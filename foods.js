@@ -67,6 +67,7 @@ function buildMeal(eatNow) {
   const short = [...new Set(used.map(p => p.row[0].split(',')[0]))];
   const meal = { name: foodName.trim() || short.join(', ').slice(0, 60), items: short.join(', '), ...mealTotals().totals };
   const same = savedMeals().find(m => m.name.toLowerCase() === meal.name.toLowerCase());
+  set('cfg|grams', { ...get('cfg|grams', {}), ...Object.fromEntries(used.map(p => [p.row[0], p.grams])) });
   set(same ? same.key : 'meal|' + newId(), meal);
   if (eatNow) eat(meal, today());
   basket = []; foodQuery = ''; foodName = ''; builderOpen = false;
@@ -91,7 +92,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   let message = '';
-  if (d.pick) { basket.push({ row: foods[+d.pick], grams: 0 }); foodQuery = ''; }
+  if (d.pick) { basket.push({ row: foods[+d.pick], grams: get('cfg|grams', {})[foods[+d.pick][0]] || 0 }); foodQuery = ''; }
   else if (d.unpick) basket.splice(+d.unpick, 1);
   else if (d.build) message = buildMeal(d.build === 'eat');
   else return;

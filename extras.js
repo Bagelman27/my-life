@@ -1,0 +1,65 @@
+// Quick add, the daily summary line and deadline grouping. Loaded before app.js.
+
+// Saved meals, most recently eaten first.
+function recentMeals() {
+  const last = {};
+  list('eaten').forEach(e => { last[e.name] = Math.max(last[e.name] || 0, db[e.key].u); });
+  return savedMeals().sort((a, b) => (last[b.name] || 0) - (last[a.name] || 0));
+}
+
+// ---- One line about today ----
+function summaryLine() {
+  const d = today(), parts = [];
+  const slept = dayVal(d, 'sleep');
+  if (slept) parts.push(`slept ${slept} h`);
+  const start = get('cfg|start'), week = programmeWeek(start, d), w = gym();
+  if (w && week >= 1 && week <= 24) {
+    const session = w.gymToday(week, DOW[new Date().getDay()]);
+    parts.push(session ? (session.list.every(x => x.done) ? 'gym done' : 'gym day') : 'no gym today');
+  }
+  const open = tasks().filter(t => !t.done), late = open.filter(t => t.due < d).length, now = open.filter(t => t.due === d).length;
+  if (late) parts.push(`${late} deadline${late === 1 ? '' : 's'} overdue`);
+  if (now) parts.push(`${now} deadline${now === 1 ? '' : 's'} due today`);
+  if (!late && !now && open.length) {
+    const days = daysUntil(open.map(t => t.due).sort()[0]);
+    parts.push(`next deadline in ${days} day${days === 1 ? '' : 's'}`);
+  }
+  const text = parts.join(', ');
+  return text ? `<p class="summary">${text[0].toUpperCase() + text.slice(1)}.</p>` : '';
+}
+
+// ---- Deadlines under headings ----
+function groupedTasks(rows) {
+  const d = today(), week = iso(addDays(new Date(), 7));
+  return [['Overdue', t => !t.done && t.due < d], ['Today', t => !t.done && t.due === d],
+    ['Next 7 days', t => !t.done && t.due > d && t.due <= week], ['Later', t => !t.done && t.due > week], ['Done', t => t.done]]
+    .map(([name, test]) => { const mine = rows.filter(test); return mine.length ? `<h3 class="when">${name}</h3>${mine.map(taskRow).join('')}` : ''; }).join('');
+}
+
+// ---- Quick add ----
+const sheet = () => document.getElementById('quick');
+function openQuick() {
+  const meals = recentMeals().slice(0, 3);
+  sheet().innerHTML = `<div class="sheet-head"><h2>Quick add</h2><button class="icon" data-closequick="1" aria-label="Close">${ic('close')}</button></div>
+    <div class="btns"><button data-add="day|${today()}|water" data-n="250">+250 ml water</button><button data-add="day|${today()}|water" data-n="500">+500 ml water</button></div>
+    ${meals.map(m => `<div class="row"><span class="grow">${esc(m.name)}<br><span class="muted">${describe(m)}</span></span><button data-eat="${m.key}">Ate this</button></div>`).join('')}
+    <div class="btns"><button data-newmeal="1">${meals.length ? 'Another meal' : 'Add a meal'}</button></div>
+    <form data-form="weight" data-group="quick"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="Weight, kg" aria-label="Weight in kg"><button>Save</button></form>
+    <form data-form="todo" data-group="quick"><input type="text" name="title" required placeholder="Something to do" aria-label="New to-do"><input type="hidden" name="due" value=""><button>Add</button></form>
+    <form data-form="study" data-group="quick"><input type="number" name="min" min="1" required placeholder="Study minutes" aria-label="Study minutes"><input type="hidden" name="note" value="Study"><button>Log</button></form>`;
+  sheet().showModal();
+}
+
+document.addEventListener('click', e => {
+  if (e.target === sheet()) return sheet().close(); // tapped outside the panel
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.openquick) return openQuick();
+  if (d.newmeal) { builderOpen = true; location.hash = 'food'; }
+  if (d.yesterday) {
+    eatenOn(iso(addDays(new Date(), -1))).forEach(m => eat(m, today()));
+    render(); status('Added what you ate yesterday');
+  }
+  if (sheet().open && (d.closequick || d.newmeal || d.eat || d.add)) sheet().close();
+});
+document.addEventListener('submit', () => { if (sheet().open) sheet().close(); });

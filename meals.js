@@ -35,12 +35,13 @@ const removeButton = (attribute, key, name) => `<button class="icon" ${attribute
 const mealLine = (meal, extra) => `<div class="row"><span class="grow">${esc(meal.name)}<br><span class="muted">${extra}${describe(meal)}</span></span>`;
 
 function mealsCard() {
-  const eaten = eatenOn(today()), total = sumUp(eaten), saved = savedMeals();
+  const eaten = eatenOn(today()), total = sumUp(eaten), saved = recentMeals(), before = eatenOn(iso(addDays(new Date(), -1)));
   const micro = extrasText(Object.fromEntries(EXTRAS.map(([id]) => [id, eaten.reduce((s, m) => s + (m[id] || 0), 0)])));
   const rows = eaten.map(e => mealLine(e, '') + removeButton('data-uneat', e.key, e.name) + '</div>').join('');
   const library = saved.map(m => mealLine(m, '') + `<button data-eat="${m.key}">Ate this</button>${removeButton('data-del', m.key, m.name)}</div>`).join('');
   return card('Meals', `${rows ? `<p class="muted">Eaten today: ${describe(total)}${micro ? '. Also ' + micro : ''}</p>${rows}` : empty('Nothing logged today. Meals you add fill in your calories and protein.')}
-    ${library ? `<p class="muted">Your meals</p><div class="scroll">${library}</div>` : ''}
+    ${before.length ? `<div class="btns"><button data-yesterday="1">Same as yesterday (${before.length})</button></div>` : ''}
+    ${library ? `<p class="muted">Your meals, latest first</p><div class="scroll">${library}</div>` : ''}
     ${foodBuilder()}<form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal name">
       <input class="macro" type="number" name="calories" min="0" max="10000" step="any" inputmode="decimal" placeholder="kcal" aria-label="Calories">
       <input class="macro" type="number" name="protein" min="0" max="1000" step="any" inputmode="decimal" placeholder="protein g" aria-label="Protein in grams">
