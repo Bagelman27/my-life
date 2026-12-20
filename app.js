@@ -112,7 +112,7 @@ function healthView() {
   const weights = list('weight').map(w => ({ x: w.id, y: w.kg })).sort((a, b) => a.x.localeCompare(b.x));
   const s = score(7);
   return `<div class="grid">${card('Today', checklist(today()), 'wide day')}
-    ${sleepCard()}${trendCard()}${baselineCard()}
+    ${sleepCard()}${trendCard()}${weeklyCard()}${baselineCard()}
     ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg today"><button class="primary">Save weight</button></form>`)}
     ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met.')}${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
     ${healthImportCard()}${jumpCard()}</div>`;
@@ -293,7 +293,7 @@ const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">
 const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 function todayView() {
   const d = today(), ev = events(d, d), open = todos().filter(t => !t.done);
-  return `${hero(d)}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
+  return `${hero(d)}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
     <div>${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
     ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
     ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>

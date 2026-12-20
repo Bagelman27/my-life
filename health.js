@@ -86,6 +86,58 @@ function activityCard() {
   return card('Activity', `<div class="week-grid" role="img" aria-label="Targets met each day over the last 6 weeks">${cells}</div><p class="legend">Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More</p>`, 'activity');
 }
 
+// ---- Weekly totals and alerts ----
+const GYM_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const mondayOf = date => addDays(date, -((date.getDay() + 6) % 7));
+// Ticked sets from the gym tracker. Logs are kept by programme week and day: "3|mon|back-squat".
+function tickedSets() {
+  return Object.keys(db).filter(k => k.startsWith('gym|logs|') && db[k].v !== null).map(k => {
+    const [week, day] = k.slice(9).split('|');
+    return { week: +week, day: GYM_DAYS.indexOf(day), sets: JSON.parse(db[k].v).filter(s => s && s.d).length };
+  }).filter(x => x.sets);
+}
+function weekBars(title, rows, unit) {
+  const most = Math.max(1, ...rows.map(r => r[1]));
+  return `<p class="muted">${title}</p><div class="weekbars">${rows.map(([label, value]) => `<div title="${label}: ${value} ${unit}"><b>${value || ''}</b><i style="height:${(value / most * 100).toFixed(0)}%"></i><span>${label}</span></div>`).join('')}</div>`;
+}
+function weeklyCard() {
+  const week = programmeWeek(get('cfg|start'), today()), logged = tickedSets();
+  let gymPart = empty('Set your jump block start date to see gym sets by week.');
+  if (week >= 1) {
+    const last = Math.min(week, 24), first = Math.max(1, last - 7);
+    gymPart = weekBars('Gym sets ticked, by programme week', Array.from({ length: last - first + 1 }, (_, i) => [`W${first + i}`, logged.filter(x => x.week === first + i).reduce((s, x) => s + x.sets, 0)]), 'sets');
+  }
+  const study = list('study'), monday = mondayOf(new Date());
+  const studyRows = Array.from({ length: 8 }, (_, i) => {
+    const from = iso(addDays(monday, (i - 7) * 7)), to = iso(addDays(monday, (i - 7) * 7 + 6));
+    return [`${+from.slice(8)}/${+from.slice(5, 7)}`, study.filter(s => s.date >= from && s.date <= to).reduce((s, x) => s + x.min, 0)];
+  });
+  return card('Weekly totals', gymPart + weekBars('Poker study minutes, by week starting', studyRows, 'min'));
+}
+// Only things that are true right now; the card disappears when there are none.
+function alertsCard() {
+  const d = today(), rows = [], plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const soon = iso(addDays(new Date(), 3)), open = tasks().filter(t => !t.done);
+  const late = open.filter(t => t.due < d).length, near = open.filter(t => t.due >= d && t.due <= soon).length;
+  if (late) rows.push(linkRow('school', plural(late, 'deadline') + ' overdue', ''));
+  if (near) rows.push(linkRow('school', plural(near, 'deadline') + ' due within 3 days', ''));
+  const lateTodos = todos().filter(t => !t.done && t.due && t.due < d).length;
+  if (lateTodos) rows.push(linkRow('calendar', plural(lateTodos, 'to-do') + ' overdue', ''));
+  const start = get('cfg|start'), week = programmeWeek(start, d);
+  if (week >= 1 && week <= 24) {
+    const monday = mondayOf(fromIso(start));
+    const done = tickedSets().map(x => iso(addDays(monday, (x.week - 1) * 7 + x.day))).filter(x => x <= d).sort().pop();
+    const since = Math.round((fromIso(d) - fromIso(done || start)) / 86400000);
+    if (since >= 5) rows.push(linkRow('gym', done ? `No gym session logged for ${since} days` : 'No gym session logged yet', ''));
+  }
+  const drills = dueDrills().length;
+  if (drills) rows.push(linkRow('poker', plural(drills, 'poker drill') + ' due', ''));
+  const target = metric(METRICS.find(m => m.id === 'sleep')), nightsLogged = points('sleep', 7);
+  const average = nightsLogged.reduce((s, p) => s + p.y, 0) / (nightsLogged.length || 1);
+  if (target.on && nightsLogged.length >= 3 && average < target.target * 0.9) rows.push(linkRow('health', `Sleep is averaging ${average.toFixed(1)} h this week`, ''));
+  return rows.length ? card('Needs attention', rows.join(''), 'alerts') : '';
+}
+
 // ---- Apple Health paste ----
 // One item per line:  steps,8500   weight,75.2   steps,2026-12-19,8500   Deep,<start>,<end>
 function readHealth(text) {
