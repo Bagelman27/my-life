@@ -111,7 +111,7 @@ function jumpCard() {
 function healthView() {
   const weights = list('weight').map(w => ({ x: w.id, y: w.kg })).sort((a, b) => a.x.localeCompare(b.x));
   const s = score(7);
-  return `<div class="grid">${card('Today', checklist(today()), 'wide day')}${mealsCard()}${planCard()}
+  return `<div class="grid">${card('Today', checklist(today()), 'wide day')}
     ${sleepCard()}${trendCard()}${weeklyCard()}${baselineCard()}
     ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg today"><button class="primary">Save weight</button></form>`)}
     ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met.')}${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
@@ -136,7 +136,7 @@ function foodView() {
   const items = list('shop').sort((a, b) => a.got - b.got || a.name.localeCompare(b.name));
   const shown = items.filter(i => i.need);
   const usual = items.filter(i => !i.need && i.usual);
-  return `<div class="grid">${card('Shopping list', (shown.map(i => `<div class="row"><button class="tick ${i.got ? 'on' : ''}" data-got="${i.key}" aria-label="Got ${esc(i.name)}">${ic('check')}</button><span class="grow ${i.got ? 'struck' : ''}">${esc(i.name)}</span><button class="icon" data-usual="${i.key}" aria-pressed="${!!i.usual}" title="Keep as a regular">${ic('star', i.usual ? 'solid' : '')}</button><button class="icon" data-unneed="${i.key}" aria-label="Remove ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('The list is empty.'))
+  return `<div class="grid">${mealsCard()}${planCard()}${card('Shopping list', (shown.map(i => `<div class="row"><button class="tick ${i.got ? 'on' : ''}" data-got="${i.key}" aria-label="Got ${esc(i.name)}">${ic('check')}</button><span class="grow ${i.got ? 'struck' : ''}">${esc(i.name)}</span><button class="icon" data-usual="${i.key}" aria-pressed="${!!i.usual}" title="Keep as a regular">${ic('star', i.usual ? 'solid' : '')}</button><button class="icon" data-unneed="${i.key}" aria-label="Remove ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('The list is empty.'))
     + `<form data-form="shop"><input type="text" name="name" required maxlength="80" placeholder="Add an item"><button class="primary">Add</button></form>${shown.some(i => i.got) ? '<div class="btns"><button data-clearbought="1">Clear ticked items</button></div>' : ''}`)}
     ${card('Regulars', usual.map(i => `<div class="row"><span class="grow">${esc(i.name)}</span><button data-need="${i.key}">Add to list</button><button class="icon" data-del="${i.key}" aria-label="Delete ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('Star an item to keep it here after you buy it.'))}</div>`;
 }
