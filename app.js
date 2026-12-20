@@ -236,9 +236,23 @@ function calendarView() {
     ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.') + startButton('todo', 'Add a to-do'))
       + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional"><button class="primary">Add</button></form>'
       + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}
-    ${card('Load a calendar', `<p class="muted">Load a calendar file (.ics), for example from Apple Calendar or Outlook. Loading a new file replaces the last one.</p>
+    ${card('Apple and other calendars', `<p class="muted">To link Apple Calendar, make the calendar public on your iPhone and paste its webcal link. Anyone with that link can read it.</p>
+      <form data-form="apple"><input type="text" name="url" required placeholder="webcal:// link" aria-label="Apple calendar link" value="${esc(get('cfg|apple', ''))}"><button class="primary">Save and refresh</button></form>
+      <p class="muted">Or load a calendar file (.ics). Loading a new one replaces the last.</p>
       <label class="btn">Load calendar file<input type="file" accept=".ics,text/calendar" data-file="ics" hidden></label>
       ${imp ? `<p class="muted">Loaded ${imp.events.length} events on ${nice(imp.at)}.</p>` : ''}`)}</div></div>`;
+}
+
+// An Apple calendar published by link. It arrives through the same small server function as Minerva.
+async function refreshApple(force) {
+  const url = get('cfg|apple'), last = get('cal|import');
+  if (!url || !auth() || !navigator.onLine || (!force && last && Date.now() - (last.synced || 0) < 6 * 3600000)) return;
+  try {
+    const found = parseICS(await fetchMinerva(url), iso(addDays(new Date(), -7)), iso(addDays(new Date(), 200)));
+    set('cal|import', { at: today(), synced: Date.now(), events: found.slice(0, 1500) });
+    status(`Apple calendar: ${found.length} events`);
+    if (!document.activeElement.matches('input,textarea,select')) render();
+  } catch (e) { status('Apple calendar failed: ' + e.message); }
 }
 
 // ---- Poker ----
@@ -516,6 +530,11 @@ document.addEventListener('submit', async e => {
     if (!auth()) status('Link saved. It refreshes once sync is set up.');
     else await refreshMinerva(true);
   }
+  else if (kind === 'apple') {
+    set('cfg|apple', v.url.trim());
+    if (!auth()) status('Link saved. It refreshes once sync is set up.');
+    else await refreshApple(true);
+  }
   else if (kind === 'weight') set('weight|' + today(), { kg: +v.kg });
   else if (kind === 'start') set('cfg|start', v.start);
   else if (kind === 'shop') {
@@ -544,7 +563,7 @@ window.addEventListener('hashchange', () => {
 });
 window.addEventListener('storage', e => { if (e.key === GYM_KEY && captureGym()) onChange(); });
 window.addEventListener('online', doSync);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); doSync().then(() => refreshMinerva()); } else { if (captureGym() || timer) doSync(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); doSync().then(() => { refreshMinerva(); refreshApple(); }); } else { if (captureGym() || timer) doSync(); } });
 $('#gym').addEventListener('load', () => { gymShown = ''; captureGym(); if (tab === 'today' || tab === 'gym') render(); });
 
 // First run: a few starting links, with u = 1 so anything from another device wins.
@@ -556,4 +575,4 @@ persist();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
-doSync().then(() => refreshMinerva());
+doSync().then(() => { refreshMinerva(); refreshApple(); });

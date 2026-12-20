@@ -150,7 +150,7 @@ function programmeWeek(start, date) {
   return Math.floor(Math.round((fromIso(date) - monday) / 86400000) / 7) + 1;
 }
 
-// ---- Calendar file (.ics): single events plus simple daily and weekly repeats ----
+// ---- Calendar file (.ics): single events plus simple daily, weekly, monthly and yearly repeats ----
 function parseICS(text, from, to) {
   const out = [], lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
   const when = (value) => {
@@ -184,6 +184,16 @@ function parseICS(text, from, to) {
   function expand(e) {
     if (!e.start || e.cancelled) return;
     const r = e.rule;
+    if (r && ['MONTHLY', 'YEARLY'].includes(r.FREQ)) {
+      // shortcut: same day of the month only, "second Tuesday" style rules are not handled
+      const s = e.start.date, step = (r.FREQ === 'YEARLY' ? 12 : 1) * (+r.INTERVAL || 1), end = r.UNTIL ? iso(when(r.UNTIL).date) : to;
+      for (let i = 0, count = 0; i < 1200; i++) {
+        const d = new Date(s.getFullYear(), s.getMonth() + i * step, s.getDate()), day = iso(d);
+        if (day > to || day > end || (r.COUNT && count >= +r.COUNT)) break;
+        if (d.getDate() === s.getDate()) { count++; add(d, e); } // skips months without a 31st, say
+      }
+      return;
+    }
     if (!r || !['DAILY', 'WEEKLY'].includes(r.FREQ)) return add(e.start.date, e);
     const every = +r.INTERVAL || 1, until = r.UNTIL ? iso(when(r.UNTIL).date) : to;
     const days = r.BYDAY ? r.BYDAY.split(',').map(d => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(d)) : [e.start.date.getDay()];
