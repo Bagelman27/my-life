@@ -221,6 +221,31 @@ function settingsView() {
     ${card('Reminders', empty('Set one or two daily alerts in the iPhone Reminders app, for example 13:00 “Log food and water” and 21:30 “Nightly routine”.'))}</div>`;
 }
 
+// Half-typed forms are kept on this device (never passwords), so leaving the app loses nothing.
+const DRAFTS = 'life:drafts';
+const draftKey = f => `${f.dataset.form}|${f.dataset.group || ''}|`;
+function restoreDrafts() {
+  const drafts = readJSON(DRAFTS, {});
+  document.querySelectorAll('#view form[data-form]').forEach(f => [...f.elements].forEach(el => {
+    const v = el.name && drafts[draftKey(f) + el.name];
+    if (v !== undefined && v !== '' && el.type !== 'password') el.value = v;
+  }));
+}
+function dropDrafts(f) {
+  const drafts = readJSON(DRAFTS, {});
+  Object.keys(drafts).filter(k => k.startsWith(draftKey(f))).forEach(k => delete drafts[k]);
+  localStorage.setItem(DRAFTS, JSON.stringify(drafts));
+}
+document.addEventListener('input', e => {
+  const el = e.target, d = el.dataset, f = el.closest('form[data-form]');
+  if (f && el.name && el.type !== 'password') {
+    localStorage.setItem(DRAFTS, JSON.stringify({ ...readJSON(DRAFTS, {}), [draftKey(f) + el.name]: el.value }));
+  } else if (el.value !== '') { // number boxes save as you type, not only when you tap elsewhere
+    if (d.set) set(d.set, Math.max(0, +el.value || 0));
+    else if (d.target) set('cfg|' + d.target, { ...get('cfg|' + d.target, {}), target: Math.max(0, +el.value || 0) });
+  }
+});
+
 const VIEWS = { today: todayView, health: healthView, food: foodView, school: schoolView, calendar: calendarView, poker: pokerView, settings: settingsView };
 function render() {
   if (tab !== 'gym' && !VIEWS[tab]) tab = 'today';
@@ -228,7 +253,7 @@ function render() {
   $('#title').textContent = tab === 'today' ? nice(today()) : TABS.find(t => t[0] === tab)[2];
   $('#gym').hidden = tab !== 'gym';
   $('#view').hidden = tab === 'gym';
-  if (tab !== 'gym') $('#view').innerHTML = VIEWS[tab]();
+  if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); }
   else showCurrentWeek();
 }
 function flushGym() { const w = gym(); if (w) w.gymFlush(); }
@@ -344,6 +369,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, v = Object.fromEntries(new FormData(f)), kind = f.dataset.form;
+  dropDrafts(f);
   if (kind === 'minerva') {
     set('cfg|minerva', v.url.trim());
     if (!auth()) status('Link saved. It refreshes once sync is set up.');
