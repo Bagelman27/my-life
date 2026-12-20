@@ -1,7 +1,9 @@
 // Fill a meal's figures from what is typed, and edit meals afterwards. Loaded before app.js.
 
 // Everyday words -> the food table row they usually mean, and one typical portion in grams.
-// The portions are estimates; the tables only give figures per 100 g.
+// The tables only give figures per 100 g, so these are the weights of one item or portion. From UK guides:
+// bread 36 (British Dietetic Association); sausage 45, bacon rasher 25 (British Nutrition Foundation);
+// wrap 65, bagel 85, crumpet 50, digestive 15 (portion guides). The rest are estimates.
 const COMMON = [
   ['egg|boiled egg', 'Eggs, chicken, whole, boiled', 50], ['fried egg', 'Eggs, chicken, whole, fried in sunflower oil', 50],
   ['poached egg', 'Eggs, chicken, whole, poached', 50],
@@ -10,8 +12,8 @@ const COMMON = [
   ['basmati rice', 'Rice, white, basmati, boiled in unsalted water', 180],
   ['pasta|white pasta', 'Pasta, white, dried, boiled in unsalted water', 200],
   ['spaghetti', 'Pasta, white, spaghetti, dried, boiled in unsalted water', 200],
-  ['bread|white bread|toast|slice of bread', 'Bread, white, sliced', 40],
-  ['brown bread|wholemeal bread|wholemeal toast', 'Bread, wholemeal, average', 40],
+  ['bread|white bread|toast|slice of bread', 'Bread, white, sliced', 36],
+  ['brown bread|wholemeal bread|wholemeal toast', 'Bread, wholemeal, average', 36],
   ['banana', 'Bananas, flesh only', 100], ['apple', 'Apples, eating, raw, flesh and skin', 130], ['orange', 'Oranges, flesh only', 140],
   ['milk|semi skimmed milk', 'Milk, semi-skimmed, pasteurised, average', 200], ['whole milk', 'Milk, whole, UHT', 200],
   ['porridge', 'Porridge, made with milk and water', 250], ['oats|porridge oats', 'Porridge oats, unfortified', 40],
@@ -23,12 +25,38 @@ const COMMON = [
   ['broccoli', 'Broccoli, green, boiled in unsalted water', 80], ['carrot', 'Carrots, old, boiled in unsalted water', 80],
   ['pea', 'Peas, frozen, boiled in unsalted water', 80], ['tomato', 'Tomatoes, standard, raw', 80],
   ['lettuce', 'Lettuce, average, raw', 30], ['onion', 'Onions, raw', 80],
-  ['bacon', 'Bacon rashers, back, grilled', 25], ['sausage', 'Sausages, pork, chilled, grilled', 55], ['ham', 'Ham', 25],
+  ['bacon', 'Bacon rashers, back, grilled', 25], ['sausage', 'Sausages, pork, chilled, grilled', 45], ['ham', 'Ham', 25],
   ['avocado', 'Avocado, Hass, flesh only', 75], ['honey', 'Honey', 15], ['sugar', 'Sugar, white', 5],
   ['cornflakes', 'Breakfast cereal, cornflakes, fortified', 30], ['weetabix', 'Breakfast cereal, wheat biscuits, Weetabix type, fortified', 19],
-  ['tortilla|wrap', 'Tortilla, wheat, soft', 60],
+  ['tortilla|wrap', 'Tortilla, wheat, soft', 65],
+  ['bagel', 'Bagels, plain', 85], ['crumpet', 'Crumpets, toasted', 50], ['croissant', 'Croissants', 60],
+  ['digestive|digestive biscuit', 'Biscuits, digestive, plain', 15], ['fish finger', 'Fish fingers, cod, grilled/baked', 28],
+  ['pitta|pitta bread', 'Bread, pitta, white', 60],
   ['peanut butter', 'Peanut butter, smooth', 20], ['chicken curry|curry', 'Curry, chicken, average, takeaway', 300],
-  ['spaghetti bolognese|bolognese', 'Spaghetti bolognese, homemade', 350], ['pizza|cheese pizza', 'Pizza, cheese and tomato, retail', 250]
+  ['spaghetti bolognese|bolognese', 'Spaghetti bolognese, homemade', 350], ['pizza|cheese pizza', 'Pizza, cheese and tomato, retail', 250],
+  // household foods: typical single items or servings (mostly estimates)
+  ['pear', 'Pears, raw, flesh and skin', 150], ['grape', 'Grapes, average', 80], ['kiwi', 'Kiwi fruit, flesh only, raw', 60],
+  ['plum', 'Plums, Victoria, flesh and skin, raw', 55], ['peach', 'Peaches, raw, flesh and skin', 140],
+  ['mushroom', 'Mushrooms, white, raw', 80], ['cucumber', 'Cucumber, raw, flesh and skin', 60], ['sweetcorn', 'Sweetcorn kernels, canned in water, drained', 80],
+  ['courgette', 'Courgette, boiled in unsalted water', 80], ['cauliflower', 'Cauliflower, boiled in unsalted water', 80], ['spinach', 'Spinach, baby, raw', 30],
+  ['jacket potato|baked potato', 'Potatoes, old, baked, flesh and skin', 180],
+  ['margarine|spread', 'Fat spread, reduced fat (62-75%), polyunsaturated', 10], ['jam', 'Jam, stone fruit', 15], ['marmalade', 'Marmalade', 15],
+  ['chocolate spread|nutella', 'Chocolate spread', 15], ['marmite', 'Yeast extract', 4], ['mayonnaise|mayo', 'Mayonnaise, standard, retail', 15],
+  ['ketchup|tomato ketchup', 'Tomato ketchup', 15], ['gravy', 'Gravy instant granules, made up with water', 70],
+  ['doughnut|donut', 'Doughnuts, with jam', 75], ['scone', 'Scones, plain, retail', 70], ['english muffin', 'Muffins, English style, white', 60],
+  ['roll|bread roll|white roll', 'Bread rolls, white, soft', 60], ['yorkshire pudding|yorkshire', 'Yorkshire pudding, made with whole milk', 30],
+  ['burger|hamburger', 'Burger, hamburger, takeaway', 110], ['ice cream', 'Ice cream, dairy, vanilla, soft scoop', 60],
+  ['chocolate|chocolate bar', 'Chocolate, milk', 45], ['orange juice', 'Orange juice, chilled', 150], ['apple juice', 'Apple juice, clear, ambient and chilled', 150],
+  ['cola|coke', 'Cola', 330], ['diet coke|diet cola', 'Cola, diet', 330], ['lemonade', 'Lemonade', 330],
+  ['lager|beer|pint lager|pint beer', 'Lager, standard', 568], ['wine|red wine', 'Wine, red', 175], ['white wine', 'Wine, white, dry', 175],
+  ['tea|cup tea', 'Tea, infusion, average, with semi-skimmed milk', 250], ['coffee', 'Coffee, infusion, average, with semi-skimmed milk', 250],
+  ['cream', 'Cream, fresh, single', 30], ['feta', 'Cheese, Feta', 30], ['mozzarella', 'Cheese, Mozzarella, fresh', 60],
+  ['tomato soup|soup', 'Soup, tomato, carton, chilled', 300], ['lasagne', 'Lasagne, retail, reheated', 350],
+  ['pork chop', 'Pork, loin chops, grilled, lean and fat', 100], ['lamb chop', 'Lamb, loin chops, grilled, lean', 70],
+  ['steak', 'Beef, rump steak, grilled, lean only', 170], ['cod', 'Cod, flesh only, baked', 120], ['prawn', 'Prawns, king, purchased cooked', 80],
+  ['lentil', 'Lentils, red, split, dried, boiled in unsalted water', 120], ['noodle', 'Noodles, egg, fine, dried, boiled in unsalted water', 180],
+  ['couscous', 'Couscous, plain, cooked', 150], ['almond', 'Almonds, whole kernels', 30], ['peanut', 'Peanuts, roasted and salted', 30], ['raisin', 'Raisins, dried', 30],
+  ['pepper|red pepper', 'Pepper, capsicum, red, raw', 80], ['crisp', 'Potato crisps, fried in sunflower oil', 25]
 ];
 const UNITS = { tbsp: 15, tablespoon: 15, tsp: 5, teaspoon: 5, cup: 240 };
 const singular = text => text.split(' ').map(w => w.replace(/(oes)$/, 'o').replace(/([^s])s$/, '$1')).join(' ');
@@ -63,7 +91,7 @@ function parseMeal(text) {
       words = words.replace(number[0], ' ');
     }
     words = words.replace(/\b(tbsp|tablespoons?|tsp|teaspoons?|cups?)\b/, unit => { size = UNITS[unit.replace(/s$/, '')]; return ' '; });
-    words = words.replace(/\b(slices?|rashers?|pieces?|portions?|bowls?|glass(es)?|mugs?|cans?|plates?|of)\b/g, m => (words.trim() === m ? m : ' ')).replace(/\s+/g, ' ').trim();
+    words = words.replace(/\b(slices?|rashers?|pieces?|portions?|bowls?|glass(es)?|mugs?|cans?|packets?|plates?|of)\b/g, m => (words.trim() === m ? m : ' ')).replace(/\s+/g, ' ').trim();
     if (!words) return null;
     let match = matchFood(words);
     // "tuna pasta" is two foods: use them only if every word is one we know

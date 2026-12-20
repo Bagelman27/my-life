@@ -1,5 +1,5 @@
 // Network first so updates arrive; the cached copy is used when offline. Only this app's own files.
-const CACHE = 'life-v10';
+const CACHE = 'life-v12';
 const FILES = ['./', 'index.html', 'style.css', 'core.js', 'health.js', 'meals.js', 'foods.js', 'foods.json', 'extras.js', 'polish.js', 'autofill.js', 'app.js', 'gym.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
