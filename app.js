@@ -31,6 +31,13 @@ const PATHS = {
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   left: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   right: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  water: '<path d="M12 3.5c3.5 4.2 6 7.4 6 10.5a6 6 0 0 1-12 0c0-3.1 2.5-6.300 6-10.5z"/>',
+  protein: '<circle cx="14.5" cy="9.5" r="5.5"/><path d="M10.500 13.500L6 18M4.5 17a1.8 1.8 0 1 0 2.5 2.500"/>',
+  calories: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.5 2-4.5.3 1.5 1 2.3 2 2.800C9.500 9 10.500 5.500 12 3z"/>',
+  sleep: '<path d="M19.500 14.5A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>',
+  steps: '<path d="M3.500 16.500v-7c2 0 3 2.500 6 3.500l8 1.800c2 .5 3 1.500 3 3.200h-17zM3.5 19.500h17"/>',
+  supplements: '<rect x="3.5" y="9" width="17" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="M10.300 9.600l3.400 4.800"/>',
   star: '<path d="M12 4l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7z"/>'
 };
 const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
@@ -115,7 +122,7 @@ function chart(points, unit) {
   const ys = points.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
   const t0 = fromIso(points[0].x), t1 = fromIso(points[points.length - 1].x) - t0 || 1;
   const xy = points.map(p => `${(8 + (fromIso(p.x) - t0) / t1 * 304).toFixed(1)},${(92 - (p.y - lo) / span * 76).toFixed(1)}`);
-  return `<svg viewBox="0 0 320 112" data-points="${points.map(p => p.x + '|' + p.y).join(';')}" data-unit="${unit}" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--lime)" stop-opacity=".28"/><stop offset="1" stop-color="var(--lime)" stop-opacity="0"/></linearGradient></defs><polygon points="${xy[0].split(',')[0]},96 ${xy.join(' ')} ${xy[xy.length - 1].split(',')[0]},96" fill="url(#area)"/><polyline points="${xy.join(' ')}" fill="none" stroke="var(--lime)" stroke-width="2" stroke-linejoin="round"/>${(points.length > 45 ? [] : xy).map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
+  return `<svg viewBox="0 0 320 112" data-points="${points.map(p => p.x + '|' + p.y).join(';')}" data-unit="${unit}" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--series,var(--lime))" stop-opacity=".28"/><stop offset="1" stop-color="var(--series,var(--lime))" stop-opacity="0"/></linearGradient></defs><polygon points="${xy[0].split(',')[0]},96 ${xy.join(' ')} ${xy[xy.length - 1].split(',')[0]},96" fill="url(#area)"/><polyline points="${xy.join(' ')}" fill="none" stroke="var(--series,var(--lime))" stroke-width="2" stroke-linejoin="round"/>${(points.length > 45 ? [] : xy).map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
     <g fill="var(--muted)" font-size="10"><text x="8" y="10">${hi} ${unit}</text><text x="8" y="108">${lo} ${unit}</text><text x="312" y="108" text-anchor="end">latest ${ys[ys.length - 1]}</text></g></svg>`;
 }
 
@@ -145,7 +152,8 @@ function gymCards(date) {
   if (week < 1) return card('Gym', empty(`Your programme starts ${nice(start)}.`));
   if (week > 24) return card('Gym', empty('The 24 weeks are finished. Change the start date in Settings to run it again.'));
   const s = w.gymToday(week, dow), night = w.gymNight(week, dow);
-  const session = s ? card(esc(s.title), s.list.map(x => `<div class="row"><span class="grow ${x.done ? 'done' : ''}">${x.done ? '✓ ' : ''}${esc(x.name)}</span><span class="muted">${esc(x.rx)}</span></div>`).join('') + `<div class="btns"><button class="primary" data-opengym="${dow}">Log this session</button></div>`)
+  const session = s && phone.matches ? card('Gym', `<button class="gymrow" data-opengym="${dow}">${ic('gym')}<span class="grow">${esc(s.title)}<br><span class="muted">${s.list.length} exercises, ${s.list.filter(x => x.done).length} done</span></span>${ic('right')}</button>`)
+    : s ? card(esc(s.title), s.list.map(x => `<div class="row"><span class="grow ${x.done ? 'done' : ''}">${x.done ? '✓ ' : ''}${esc(x.name)}</span><span class="muted">${esc(x.rx)}</span></div>`).join('') + `<div class="btns"><button class="primary" data-opengym="${dow}">Log this session</button></div>`)
     : card('Gym', empty(dow === 'Wed' && week > 4 ? 'Game day. No gym session.' : 'No gym session today.'));
   return session + card('Nightly routine', night.map(n => `<div class="row"><span class="grow">${esc(n.name)} <span class="muted">${esc(n.rx)}</span></span>${n.skip ? '<span class="muted">skip</span>' : `<button class="tick ${n.done ? 'on' : ''}" data-night="${esc(n.id)}" aria-pressed="${n.done}" aria-label="${esc(n.name)}">${ic('check')}</button>`}</div>`).join(''));
 }
@@ -351,11 +359,11 @@ const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">
 const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 function todayView() {
   const d = today(), day = viewDay(), ev = events(d, d), open = todos().filter(t => !t.done);
-  return `${dayBar()}${day === d ? summaryLine() : ''}${hero(day)}${day === d ? bestsCard() : ''}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
+  return `${dayBar()}${day === d ? summaryLine() : ''}${phone.matches ? phoneHero(day) : hero(day)}${day === d ? bestsCard() : ''}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
     <div>${todaysMeals()}${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
     ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
     ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
-    <div>${card('Health', checklist(day), 'day')}</div>
+    <div>${phone.matches ? phoneLog(day) : card('Health', checklist(day), 'day')}</div>
     <div>${gymCards(day)}</div></div>`;
 }
 function moreView() {

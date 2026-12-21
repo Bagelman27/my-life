@@ -53,7 +53,8 @@ function points(id, back, until = 0) {
 const chips = (kind, options, chosen) => `<div class="chips">${options.map(([id, name]) => `<button data-${kind}="${id}" aria-pressed="${id === chosen}">${name}</button>`).join('')}</div>`;
 function trendCard() {
   const unit = SERIES.find(s => s[0] === trendId)[2];
-  return card('Trends', `${chips('trend', SERIES, trendId)}${chips('range', RANGES, trendDays)}${chart(points(trendId, trendDays), unit)}`, 'trends');
+  const tint = phone.matches && tab === 'today' && TINT[trendId];
+  return card('Trends', `${chips('trend', SERIES, trendId)}${chips('range', RANGES, trendDays)}<div${tint ? ` style="--series:${tint}"` : ''}>${chart(points(trendId, trendDays), unit)}</div>`, 'trends');
 }
 function baselineCard() {
   const average = ps => ps.reduce((s, p) => s + p.y, 0) / ps.length;
@@ -128,7 +129,31 @@ function hero(date) {
     <p>Streak: <b>${streak()} days</b></p><div class="btns">${water ? `<button class="primary" data-add="day|${date}|water" data-n="${water.quick[0]}">+${water.quick[0]} ml water</button>` : ''}<button data-tab="gym">Open gym</button></div></div>
     <div class="columns">${columns.join('')}</div></section>`;
 }
-// Last six weeks, a column for each weekday.
+// ---- Today on a phone: three rings and compact rows, one colour for each measure ----
+const TINT = { water: '#4cc9f0', protein: '#c6f432', calories: '#ff8a65', sleep: '#a78bfa', steps: '#ffd166', supplements: '#f28cb1', workout: '#7ee0b8' };
+let openMetric = null;
+function phoneHero(date) {
+  const ms = metrics(), done = ms.filter(m => met(m, date)).length, three = ms.filter(m => ['water', 'protein', 'calories'].includes(m.id) && m.target);
+  const rings = three.map((m, i) => {
+    const pct = Math.min(100, dayVal(date, m.id) / m.target * 100), r = 52 - i * 13;
+    return `<circle cx="60" cy="60" r="${r}" stroke="${TINT[m.id]}" opacity=".2"/>${pct ? `<circle cx="60" cy="60" r="${r}" stroke="${TINT[m.id]}" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/>` : ''}`;
+  }).join('');
+  const values = three.map(m => `<p><span class="muted">${m.name}</span><strong style="color:${TINT[m.id]}">${dayVal(date, m.id)} <small>of ${m.target} ${m.unit}</small></strong></p>`).join('');
+  const week = programmeWeek(get('cfg|start'), date);
+  return `<section class="hero phone-hero" aria-label="Day at a glance">${three.length ? `<div class="total trio"><svg viewBox="0 0 120 120" aria-hidden="true">${rings}</svg><div>${values}</div></div>` : ''}
+    <p class="muted">${done} of ${ms.length} targets met${date === today() ? '' : ' on ' + nice(date)}, streak ${streak()} days${week >= 1 && week <= 24 ? `<br>Week ${week} of 24, ${PHASE_NAMES[Math.floor((week - 1) / 4)].toLowerCase()}` : ''}</p></section>`;
+}
+function phoneRow(m, date) {
+  const v = dayVal(date, m.id), done = met(m, date), key = `day|${date}|${m.id}`, open = !m.check && openMetric === m.id;
+  const left = Math.round((m.target - v) * 10) / 10;
+  const detail = m.check ? (done ? 'Done' : 'Not yet') : done ? `${[v, m.unit].join(' ').trim()}, done` : v ? `${[left, m.unit].join(' ').trim()} to go` : `Target ${[m.target, m.unit].join(' ').trim()}`;
+  const button = m.check ? `<button class="go ${done ? 'on' : ''}" data-check="${key}" aria-pressed="${done}" aria-label="${m.name}">${ic('check')}</button>`
+    : `<button class="go ${done ? 'on' : ''}" data-openmetric="${m.id}" aria-expanded="${open}" aria-label="Log ${m.name}">${ic(open ? 'close' : done ? 'check' : 'plus')}</button>`;
+  return `<div class="row" data-metric="${m.id}"><span class="dot" style="color:${TINT[m.id]}">${ic(m.id === 'workout' ? 'gym' : m.id)}</span><span class="grow">${m.name}<br><span class="muted">${detail}</span></span>${button}
+    ${open ? `<div class="amounts">${(m.quick || []).map(q => `<button data-add="${key}" data-n="${q}">+${q}</button>`).join('')}<input type="number" inputmode="decimal" min="0" step="any" data-set="${key}" value="${v || ''}" aria-label="${m.name} total" placeholder="total"></div>` : ''}</div>`;
+}
+const phoneLog = date => card('Log', `<div class="log">${metrics().map(m => phoneRow(m, date)).join('')}</div>`, 'day');
+
 function activityCard() {
   const now = new Date(), start = addDays(now, -((now.getDay() + 6) % 7) - 35);
   let cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('');
@@ -256,6 +281,7 @@ document.addEventListener('click', async e => {
   const d = t.dataset;
   if (d.trend) trendId = d.trend;
   else if (d.prog) progressId = d.prog;
+  else if (d.openmetric) openMetric = openMetric === d.openmetric ? null : d.openmetric;
   else if (d.shift) pickDay(+d.shift ? iso(addDays(fromIso(viewDay()), +d.shift)) : null);
   else if (d.range) trendDays = +d.range;
   else if (d.health) {
