@@ -111,9 +111,9 @@ function jumpCard() {
 function healthView() {
   const weights = list('weight').map(w => ({ x: w.id, y: w.kg })).sort((a, b) => a.x.localeCompare(b.x));
   const s = score(7);
-  return `<div class="grid">${card('Today', checklist(today()), 'wide day')}
-    ${sleepCard()}${trendCard()}${weeklyCard()}${baselineCard()}
-    ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg today"><button class="primary">Save weight</button></form>`)}
+  return `${dayBar()}<div class="grid">${card(viewDay() === today() ? 'Today' : nice(viewDay()), checklist(viewDay()), 'wide day')}
+    ${sleepCard()}${trendCard()}${progressCard()}${weeklyCard()}${baselineCard()}
+    ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg" value="${(get('weight|' + viewDay()) || {}).kg || ''}" aria-label="Weight in kg on ${nice(viewDay())}"><button class="primary">Save weight</button></form>`)}
     ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met.')}${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
     ${healthImportCard()}${jumpCard()}</div>`;
 }
@@ -136,7 +136,7 @@ function foodView() {
   const items = list('shop').sort((a, b) => a.got - b.got || a.name.localeCompare(b.name));
   const shown = items.filter(i => i.need);
   const usual = items.filter(i => !i.need && i.usual);
-  return `<div class="grid">${mealsCard()}${planCard()}${card('Shopping list', (shown.map(i => `<div class="row"><button class="tick ${i.got ? 'on' : ''}" data-got="${i.key}" aria-label="Got ${esc(i.name)}">${ic('check')}</button><span class="grow ${i.got ? 'struck' : ''}">${esc(i.name)}</span><button class="icon" data-usual="${i.key}" aria-pressed="${!!i.usual}" title="Keep as a regular">${ic('star', i.usual ? 'solid' : '')}</button><button class="icon" data-unneed="${i.key}" aria-label="Remove ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('The list is empty.') + startButton('shop', 'Add an item'))
+  return `${dayBar()}<div class="grid">${mealsCard()}${planCard()}${card('Shopping list', (shown.map(i => `<div class="row"><button class="tick ${i.got ? 'on' : ''}" data-got="${i.key}" aria-label="Got ${esc(i.name)}">${ic('check')}</button><span class="grow ${i.got ? 'struck' : ''}">${esc(i.name)}</span><button class="icon" data-usual="${i.key}" aria-pressed="${!!i.usual}" title="Keep as a regular">${ic('star', i.usual ? 'solid' : '')}</button><button class="icon" data-unneed="${i.key}" aria-label="Remove ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('The list is empty.') + startButton('shop', 'Add an item'))
     + `<form data-form="shop"><input type="text" name="name" required maxlength="80" placeholder="Add an item"><button class="primary">Add</button></form>${shown.some(i => i.got) ? '<div class="btns"><button data-clearbought="1">Clear ticked items</button></div>' : ''}`)}
     ${card('Regulars', usual.map(i => `<div class="row"><span class="grow">${esc(i.name)}</span><button data-need="${i.key}">Add to list</button><button class="icon" data-del="${i.key}" aria-label="Delete ${esc(i.name)}">${ic('close')}</button></div>`).join('') || empty('Star an item to keep it here after you buy it.'))}</div>`;
 }
@@ -331,18 +331,18 @@ function nextUp() {
 const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">${ic(id)}<span class="grow">${label}</span><span class="muted">${detail}</span>${ic('right')}</a>`;
 const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 function todayView() {
-  const d = today(), ev = events(d, d), open = todos().filter(t => !t.done);
-  return `${summaryLine()}${hero(d)}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
+  const d = today(), day = viewDay(), ev = events(d, d), open = todos().filter(t => !t.done);
+  return `${dayBar()}${day === d ? summaryLine() : ''}${hero(day)}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
     <div>${todaysMeals()}${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
     ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
     ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
-    <div>${card('Health', checklist(d), 'day')}</div>
-    <div>${gymCards(d)}</div></div>`;
+    <div>${card('Health', checklist(day), 'day')}</div>
+    <div>${gymCards(day)}</div></div>`;
 }
 function moreView() {
   const s = score(7);
   return `<div class="grid">${card('Everything else', linkRow('health', 'Health', s === null ? 'No entries yet' : s + '% this week')
-    + linkRow('food', 'Food shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker study', dueDrills().length + ' drills due')
+    + linkRow('food', 'Food', toBuy() + ' to buy') + linkRow('poker', 'Poker study', dueDrills().length + ' drills due')
     + linkRow('settings', 'Settings', auth() ? 'Sync on' : 'Sync off'))}</div>`;
 }
 
@@ -483,8 +483,8 @@ document.addEventListener('click', async e => {
   else if (d.clearbought) list('shop').filter(i => i.need && i.got).forEach(i => set(i.key, i.usual ? { ...get(i.key), need: false, got: false } : null));
   else if (d.done) set(d.done, d.done.startsWith('mdone|') ? (get(d.done) ? null : { done: true }) : { ...get(d.done), done: !get(d.done).done });
   else if (d.del) set(d.del, null);
-  else if (d.night) { const w = gym(); w.gymToggleNight(programmeWeek(get('cfg|start'), today()), DOW[new Date().getDay()], d.night); captureGym(); onChange(); }
-  else if (d.opengym) { gymShown = today(); gym().gymOpen(programmeWeek(get('cfg|start'), today()), d.opengym); location.hash = 'gym'; return; }
+  else if (d.night) { const w = gym(); w.gymToggleNight(programmeWeek(get('cfg|start'), viewDay()), DOW[fromIso(viewDay()).getDay()], d.night); captureGym(); onChange(); }
+  else if (d.opengym) { gymShown = today(); gym().gymOpen(programmeWeek(get('cfg|start'), viewDay()), d.opengym); location.hash = 'gym'; return; }
   else if (d.opt) {
     picked = +d.opt;
     const k = 'card|' + drillKey(drill), old = get(k, { box: 0 }), grade = drill.opts[picked][1];
@@ -508,7 +508,8 @@ document.addEventListener('click', async e => {
 
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset;
-  if (d.set) set(d.set, Math.max(0, +t.value || 0));
+  if (d.viewday) pickDay(t.value);
+  else if (d.set) set(d.set, Math.max(0, +t.value || 0));
   else if (d.target) set('cfg|' + d.target, { ...get('cfg|' + d.target, {}), target: Math.max(0, +t.value || 0) });
   else if (d.file && t.files[0]) {
     const text = await t.files[0].text();
@@ -560,7 +561,7 @@ document.addEventListener('submit', async e => {
     if (!auth()) status('Link saved. It refreshes once sync is set up.');
     else await refreshLinked(true);
   }
-  else if (kind === 'weight') set('weight|' + today(), { kg: +v.kg });
+  else if (kind === 'weight') set('weight|' + viewDay(), { kg: +v.kg });
   else if (kind === 'start') set('cfg|start', v.start);
   else if (kind === 'shop') {
     const same = list('shop').find(i => i.name.toLowerCase() === v.name.trim().toLowerCase());
@@ -581,6 +582,7 @@ document.addEventListener('submit', async e => {
 });
 
 window.addEventListener('hashchange', () => {
+  if (!['', 'today', 'health', 'food'].includes(location.hash.slice(1))) pickedDay = null; // other screens always mean today
   const go = () => { tab = location.hash.slice(1); render(); window.scrollTo(0, 0); };
   // a short cross-fade where the browser can do it
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go);
@@ -589,7 +591,7 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('storage', e => { if (e.key === GYM_KEY && captureGym()) onChange(); });
 window.addEventListener('online', doSync);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); doSync().then(() => { refreshMinerva(); refreshLinked(); }); } else { if (captureGym() || timer) doSync(); } });
-$('#gym').addEventListener('load', () => { gymShown = ''; captureGym(); if (tab === 'today' || tab === 'gym') render(); });
+$('#gym').addEventListener('load', () => { gymShown = ''; captureGym(); if (['today', 'gym', 'health'].includes(tab)) render(); });
 
 // First run: a few starting links, with u = 1 so anything from another device wins.
 [['gto', 'poker', 'GTO Wizard', 'https://app.gtowizard.com/'], ['minerva', 'school', 'Minerva', 'https://minerva.leeds.ac.uk/']].forEach(([id, group, name, url]) => {

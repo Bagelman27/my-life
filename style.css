@@ -288,6 +288,9 @@ i.todo{background:var(--accent-soft)}
 .cell i.todo,.cell i.due{color:#14101c}
 
 .hero{margin:0 2px 20px}
+.daybar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 2px 14px}
+.daybar p{flex-basis:100%;margin:0}
+@media (max-width:799px){#view[data-tab=today]>.daybar{grid-column:1/-1;order:-1}}
 .total p{margin:0;color:var(--muted);font-size:.9rem}
 .total>strong{display:block;font-size:3.2rem;font-weight:600;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .total>strong span{color:var(--muted);font-weight:500}

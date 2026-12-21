@@ -35,12 +35,12 @@ const removeButton = (attribute, key, name) => `<button class="icon" ${attribute
 const mealLine = (meal, extra) => `<div class="row"><span class="grow">${esc(meal.name)}<br><span class="muted">${extra}${describe(meal)}</span></span>`;
 
 function mealsCard() {
-  const eaten = eatenOn(today()), total = sumUp(eaten), saved = recentMeals(), before = eatenOn(iso(addDays(new Date(), -1)));
+  const day = viewDay(), eaten = eatenOn(day), total = sumUp(eaten), saved = recentMeals(), before = eatenOn(iso(addDays(fromIso(day), -1)));
   const micro = extrasText(Object.fromEntries(EXTRAS.map(([id]) => [id, eaten.reduce((s, m) => s + (m[id] || 0), 0)])));
   const rows = eaten.map(e => mealLine(e, '') + editButton(e.key, e.name) + removeButton('data-uneat', e.key, e.name) + '</div>').join('');
   const library = saved.map(m => mealLine(m, '') + `<button data-eat="${m.key}">Ate this</button>${editButton(m.key, m.name)}${removeButton('data-del', m.key, m.name)}</div>`).join('');
-  return card('Meals', `${rows ? `<p class="muted">Eaten today: ${describe(total)}${micro ? '. Also ' + micro : ''}</p>${rows}` : empty('Nothing logged today. Meals you add fill in your calories and protein.') + (saved.length ? '' : startButton('meal', 'Add your first meal'))}
-    ${before.length ? `<div class="btns"><button data-yesterday="1">Same as yesterday (${before.length})</button></div>` : ''}
+  return card('Meals', `${rows ? `<p class="muted">Eaten ${day === today() ? 'today' : nice(day)}: ${describe(total)}${micro ? '. Also ' + micro : ''}</p>${rows}` : empty('Nothing logged for this day. Meals you add fill in your calories and protein.') + (saved.length ? '' : startButton('meal', 'Add your first meal'))}
+    ${before.length ? `<div class="btns"><button data-yesterday="1">Same as the day before (${before.length})</button></div>` : ''}
     ${library ? `<p class="muted">Your meals, latest first</p><div class="scroll">${library}</div>` : ''}
     ${foodBuilder()}<form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal, such as 2 eggs and toast" list="saved-names" autocomplete="off">
       <datalist id="saved-names">${saved.map(m => `<option value="${esc(m.name)}"></option>`).join('')}</datalist>
@@ -49,7 +49,7 @@ function mealsCard() {
       <input class="macro" type="number" name="carbs" min="0" max="2000" step="any" inputmode="decimal" placeholder="carbs g" aria-label="Carbs in grams">
       <input class="macro" type="number" name="fat" min="0" max="1000" step="any" inputmode="decimal" placeholder="fat g" aria-label="Fat in grams">
       <input type="text" name="items" maxlength="300" placeholder="Amounts, such as 100g rice, 150g chicken (optional)">
-      <button class="primary" value="eat">Add to today</button><button value="save">Save for later</button></form>`, 'meals');
+      <button class="primary" value="eat">Add to ${day === today() ? 'today' : nice(day)}</button><button value="save">Save for later</button></form>`, 'meals');
 }
 
 function plannedRow(p) {
@@ -70,12 +70,81 @@ function planCard() {
       <select name="meal" aria-label="Meal">${saved.map(m => `<option value="${m.key}">${esc(m.name)}</option>`).join('')}</select><button class="primary">Add to plan</button></form>` : empty('Save a meal above, then plan it here.') + startButton('meal', 'Add a meal');
   const ingredients = days.some(d => plannedOn(d).some(p => p.items));
   return card('Meal plan', `<div class="chips">${chips}</div>${summary}${chosen.map(plannedRow).join('') || empty('Nothing planned for ' + nice(planDay) + '.')}${form}
-    ${ingredients ? '<div class="btns"><button data-weekshop="1">Add this week\'s ingredients to shopping</button></div>' : ''}`, 'plan');
+    ${ingredients ? '<div class="btns"><button data-weekshop="1">Add this week\'s ingredients to shopping</button></div>' : ''}${pasteBox()}`, 'plan');
 }
 // Shown on Today when something is planned.
 function todaysMeals() {
   const planned = plannedOn(today());
   return planned.length ? card('Meals today', planned.map(plannedRow).join(''), 'onday') : '';
+}
+
+// ---- Paste a meal plan written by an AI ----
+const planPrompt = () => `Write me a 7 day meal plan${['calories', 'protein'].map(id => metric(METRICS.find(m => m.id === id))).filter(m => m.on && m.target).map(m => `, about ${m.target} ${m.id === 'calories' ? 'kcal' : 'g protein'} a day`).join('')}. Plain text only, no tables. Start each day with its name (Monday, Tuesday...) on its own line. Then one line per meal, exactly like this:
+Breakfast: Porridge with banana [60g oats, 250ml milk, 1 banana] (450 kcal, 20g protein, 70g carbs, 10g fat)`;
+const pasteBox = () => `<details><summary>Paste a meal plan from AI</summary>
+  <p class="muted">Copy the request below into your AI, then paste its answer here.</p><div class="btns"><button data-planprompt="1">Copy the request</button></div>
+  <textarea id="plan-text" aria-label="Meal plan from AI" placeholder="Monday&#10;Breakfast: Porridge (450 kcal, 20g protein)"></textarea><div class="btns"><button class="primary" data-planpaste="1">Add to plan</button></div></details>`;
+
+// Days are weekday names or "Day 1"; meals are "Lunch: ..." or a "Lunch" heading with lines under it.
+function readPlan(text, firstDay) {
+  const meals = [];
+  let date = firstDay, open = null, late = 0;
+  const macro = (line, words) => {
+    const m = line.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*g\\s*(?:of\\s+)?(?:${words})\\b|\\b(?:${words})\\b\\s*[:=]?\\s*(\\d+(?:\\.\\d+)?)\\s*g`, 'i'));
+    return m ? Math.min(2000, +(m[1] || m[2])) : 0;
+  };
+  const add = (slot, line) => {
+    if (!line) return;
+    if (!date) return void late++;
+    const items = (line.match(/\[([^\]]+)\]/) || line.match(/ingredients\s*:\s*([^()|]+)/i) || [])[1] || '';
+    const kcal = line.match(/(\d[\d,]*)\s*(?:kcal|calories|cals?)\b|\bcalories\s*[:=]\s*(\d[\d,]*)/i);
+    const name = line.replace(/\[[^\]]*\]|ingredients\s*:[^()|]*/gi, '').replace(/\([^)]*(kcal|calories|protein)[^)]*\)/gi, '')
+      .replace(/[\s,;|\-\u2013\u2014]*(macros\s*:\s*)?(~|about |approx\.? )?(\d[\d,]*\s*(kcal|calories)|(calories|protein)\s*:).*$/i, '').replace(/^[\s,:;]+|[\s,:;.]+$/g, '').replace(/\s+/g, ' ');
+    if (!name) return;
+    meals.push({ date, slot, name: name.slice(0, 120), items: items.trim().slice(0, 300), calories: kcal ? Math.min(10000, +(kcal[1] || kcal[2]).replace(/,/g, '')) : 0,
+      protein: macro(line, 'protein'), carbs: macro(line, 'carbs?|carbohydrates?'), fat: macro(line, 'fats?') });
+  };
+  const close = () => { if (open) add(open.slot, open.lines.join(', ')); open = null; };
+  for (const raw of text.split(/\r?\n/)) {
+    let line = raw.replace(/\*\*|__|`/g, '').replace(/^[\s#>*\u2022\-\u2013]+/, '').trim();
+    if (!line) continue;
+    const day = line.match(/^(?:day\s*(\d+)|(mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?)(?=\s*($|[:,(|\-\u2013\u2014]))/i);
+    if (day) {
+      close();
+      const offset = day[1] ? +day[1] - 1 : (['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(day[2].toLowerCase()) - new Date().getDay() + 7) % 7;
+      date = offset >= 0 && offset < 7 ? iso(addDays(new Date(), offset)) : null; // the planner shows one week
+      line = line.slice(day[0].length).replace(/^[\s:,|\-\u2013\u2014]+/, '');
+      if (!line) continue;
+    }
+    const meal = line.match(/^(breakfast|lunch|dinner|supper|evening meal|snacks?|pre-?workout|post-?workout)(?:\s*\d)?(?:\s*\([^)]*\))?\s*(?:[:|\-\u2013\u2014]\s*(.*)|$)/i);
+    if (meal) {
+      close();
+      const word = meal[1].toLowerCase(), slot = /^break/.test(word) ? 'Breakfast' : word === 'lunch' ? 'Lunch' : /dinner|supper|evening/.test(word) ? 'Dinner' : 'Snack';
+      if (meal[2]) add(slot, meal[2]); else open = { slot, lines: [] };
+    } else if (/^(daily\s+)?total/i.test(line)) close();
+    else if (open) open.lines.push(line);
+  }
+  close();
+  return { meals, late };
+}
+
+async function addPlan(text) {
+  const { meals, late } = readPlan(text, planDay || today());
+  if (!meals.length) return status('No meals found. Each one needs to start with Breakfast, Lunch, Dinner or Snack.');
+  // where the AI gave no figures, estimate them from the food tables
+  if (meals.some(m => !m.calories)) await fetchFoods().catch(() => {});
+  let added = 0, guessed = 0;
+  meals.forEach(({ date, slot, ...meal }) => {
+    if (plannedOn(date).some(p => p.slot === slot && p.name.toLowerCase() === meal.name.toLowerCase())) return;
+    if (!meal.calories && !meal.protein && foods) {
+      const { used, totals } = estimate(meal.items || meal.name);
+      if (used.length) { Object.assign(meal, totals); guessed++; }
+    }
+    set('plan|' + newId(), { ...figures(meal), date, slot, eaten: null });
+    added++;
+  });
+  render();
+  status(`${added} meals added${guessed ? `, ${guessed} with estimated figures` : ''}${late ? `, ${late} beyond this week left out` : ''}`);
 }
 
 // Returns how many items were put on the shopping list.
@@ -97,7 +166,9 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   let message = '';
-  if (d.eat) { const meal = get(d.eat); eat(meal, today()); message = `${meal.name} added to today`; }
+  if (d.planpaste) return void addPlan($('#plan-text').value);
+  if (d.planprompt) return void navigator.clipboard.writeText(planPrompt()).then(() => status('Request copied. Paste it into your AI.'), () => status('Could not copy. Allow the clipboard and try again.'));
+  if (d.eat) { const meal = get(d.eat); eat(meal, viewDay()); message = `${meal.name} added to ${nice(viewDay())}`; }
   else if (d.uneat) uneat(d.uneat);
   else if (d.planeat) { const p = get(d.planeat); if (!p.eaten) set(d.planeat, { ...p, eaten: eat(p, p.date) }); }
   else if (d.pday) planDay = d.pday;
@@ -118,7 +189,7 @@ document.addEventListener('submit', e => {
     const meal = { ...(f.extras || {}), name, items: v.items.trim() || (same && same.items) || '' };
     MACROS.forEach(([id]) => { meal[id] = Math.max(0, +v[id] || 0); });
     set(same ? same.key : 'meal|' + newId(), meal);
-    if (!e.submitter || e.submitter.value !== 'save') eat(meal, today());
+    if (!e.submitter || e.submitter.value !== 'save') eat(meal, viewDay());
   } else if (f.dataset.form === 'plan') {
     const meal = get(v.meal);
     if (meal) set('plan|' + newId(), { ...figures(meal), date: planDay, slot: v.slot, eaten: null });

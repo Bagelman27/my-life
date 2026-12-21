@@ -41,7 +41,7 @@ const sheet = () => document.getElementById('quick');
 function openQuick() {
   const meals = recentMeals().slice(0, 3);
   sheet().innerHTML = `<div class="sheet-head"><h2>Quick add</h2><button class="icon" data-closequick="1" aria-label="Close">${ic('close')}</button></div>
-    <div class="btns"><button data-add="day|${today()}|water" data-n="250">+250 ml water</button><button data-add="day|${today()}|water" data-n="500">+500 ml water</button></div>
+    <div class="btns"><button data-add="day|${viewDay()}|water" data-n="250">+250 ml water</button><button data-add="day|${viewDay()}|water" data-n="500">+500 ml water</button></div>
     ${meals.map(m => `<div class="row"><span class="grow">${esc(m.name)}<br><span class="muted">${describe(m)}</span></span><button data-eat="${m.key}">Ate this</button></div>`).join('')}
     <div class="btns"><button data-newmeal="1">${meals.length ? 'Another meal' : 'Add a meal'}</button></div>
     <form data-form="weight" data-group="quick"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="Weight, kg" aria-label="Weight in kg"><button>Save</button></form>
@@ -57,8 +57,8 @@ document.addEventListener('click', e => {
   if (d.openquick) return openQuick();
   if (d.newmeal) { builderOpen = true; location.hash = 'food'; }
   if (d.yesterday) {
-    eatenOn(iso(addDays(new Date(), -1))).forEach(m => eat(m, today()));
-    render(); status('Added what you ate yesterday');
+    eatenOn(iso(addDays(fromIso(viewDay()), -1))).forEach(m => eat(m, viewDay()));
+    render(); status('Added what you ate the day before');
   }
   if (sheet().open && (d.closequick || d.newmeal || d.eat || d.add)) sheet().close();
 });

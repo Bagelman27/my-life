@@ -885,6 +885,16 @@ window.gymToggleNight = (week, day, id) => {
   state.nightly[k] = !state.nightly[k];
   dirty = true; writeNow(); render();
 };
+// heaviest (or longest, highest) set of each exercise, week by week
+window.gymProgress = () => {
+  const names = new Set();
+  for (let w = 1; w <= 24; w++) Object.values(getSessions(w)).forEach(s => s.list.forEach(x => names.add(x.name)));
+  return [...names].map(name => {
+    const found = entriesFor(name, 1, 24, 1), unit = (found[0] && found[0].ex.unit) || 'kg';
+    const points = found.map(e => ({ week: e.w, day: e.k, top: Math.max(...e.log.map(s => parseFloat(s && (unit === 'bw' ? s.r : s.w))).filter(n => !isNaN(n))) })).filter(p => isFinite(p.top));
+    return { name, unit, points };
+  }).filter(x => x.points.length);
+};
 window.gymFlush = () => { if (dirty || saveTimer) writeNow(); };
 window.gymOpen = (week, day) => { state.week = week; state.tab = day.toLowerCase(); render(); };
 </script>

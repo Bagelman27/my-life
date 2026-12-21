@@ -3,6 +3,16 @@
 const ring = (pct, full) => `<svg class="ring ${full ? 'full' : ''}" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" pathLength="100"/><circle class="fill" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/></svg>`;
 const hours = min => `${Math.floor(Math.round(min) / 60)} h ${Math.round(min) % 60} min`;
 
+// ---- Which day is being looked at and edited (null = today, so it rolls over at midnight) ----
+let pickedDay = null;
+const viewDay = () => pickedDay || today();
+const pickDay = date => { pickedDay = date && date < today() ? date : null; };
+function dayBar() {
+  const d = viewDay(), past = d !== today();
+  return `<div class="daybar"><button data-shift="-1" aria-label="Previous day">${ic('left')}</button><input type="date" data-viewday="1" max="${today()}" value="${d}" aria-label="Day shown"><button data-shift="1" aria-label="Next day" ${past ? '' : 'disabled'}>${ic('right')}</button>
+    ${past ? `<button data-shift="0">Back to today</button><p class="late">Editing ${nice(d)}. Changes save to that day.</p>` : ''}</div>`;
+}
+
 // ---- Sleep ----
 const STAGES = [['awake', 'Awake'], ['rem', 'REM'], ['core', 'Core'], ['deep', 'Deep'], ['asleep', 'Asleep']];
 const minutesOf = (parts, stage) => parts.filter(p => p[0] === stage).reduce((s, p) => s + p[2], 0);
@@ -58,6 +68,35 @@ function baselineCard() {
   return card('This week against your usual', rows || empty('Appears once you have entries this week and at least three from the two months before.'));
 }
 
+// ---- Progress over the programme ----
+let progressId = null;
+function progressSeries() {
+  const out = [], start = get('cfg|start'), w = gym();
+  if (start) {
+    const monday = mondayOf(fromIso(start)), on = (week, day) => iso(addDays(monday, (week - 1) * 7 + day));
+    if (w && w.gymProgress) w.gymProgress().forEach(ex => out.push({ name: ex.name, unit: { bw: 'reps', s: 's', cm: 'cm' }[ex.unit] || 'kg',
+      points: ex.points.map(p => ({ x: on(p.week, GYM_DAYS.indexOf(p.day)), y: p.top })) }));
+    const jumps = [['w0', 0], ['w12', 12], ['w24', 24]].map(([id, weeks]) => ({ x: on(weeks + 1, 0), y: parseFloat(JSON.parse(get('gym|tests|' + id, '{}')).standing) })).filter(p => p.y);
+    if (jumps.length) out.push({ name: 'Standing jump', unit: 'cm', points: jumps });
+    out.push({ name: 'Total gym sets', unit: 'sets', points: runningTotal(tickedSets().map(s => ({ x: on(s.week, s.day), y: s.sets }))) });
+  }
+  out.push({ name: 'Total poker study', unit: 'min', points: runningTotal(list('study').map(s => ({ x: s.date, y: s.min }))) });
+  return out.filter(s => s.points.length).map(s => ({ ...s, points: s.points.sort((a, b) => a.x.localeCompare(b.x)) }));
+}
+// one point a day, each the sum of everything up to then
+function runningTotal(rows) {
+  const byDay = {};
+  rows.forEach(r => { byDay[r.x] = (byDay[r.x] || 0) + r.y; });
+  let sum = 0;
+  return Object.keys(byDay).sort().map(x => ({ x, y: sum += byDay[x] }));
+}
+function progressCard() {
+  const all = progressSeries();
+  if (!all.length) return card('Progress', empty('Charts appear here once you log weights in Gym, a jump test or poker study.'), 'trends');
+  const now = all.find(s => s.name === progressId) || all[0], p = now.points, change = Math.round((p[p.length - 1].y - p[0].y) * 100) / 100;
+  return card('Progress', `${chips('prog', all.map(s => [esc(s.name), esc(s.name)]), esc(now.name))}${p.length > 1 ? `<p class="muted">${change > 0 ? 'Up ' + change : change < 0 ? 'Down ' + -change : 'No change,'} ${now.unit} since ${nice(p[0].x)}</p>` : ''}${chart(p, now.unit)}`, 'trends');
+}
+
 // ---- Today's headline and activity ----
 const PHASE_NAMES = ['Volume', 'Specific strength', 'Absolute strength', 'Bar speed and eccentrics', 'Speed and elasticity', 'Peak and taper'];
 const stripes = (total, filled, now) => `<div class="stripes">${Array.from({ length: total }, (_, i) => `<i class="${i === now ? 'now' : i < filled ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -70,7 +109,7 @@ function hero(date) {
   });
   const week = programmeWeek(get('cfg|start'), date);
   if (week >= 1 && week <= 24) columns.push(`<div class="col block"><span class="figure">Week ${week} of 24</span><span class="label">${PHASE_NAMES[Math.floor((week - 1) / 4)]}</span>${stripes(24, week - 1, week - 1)}</div>`);
-  return `<section class="hero" aria-label="Today at a glance"><div class="total"><p>Targets met today</p><strong>${done}<span> of ${ms.length}</span></strong>
+  return `<section class="hero" aria-label="Day at a glance"><div class="total"><p>Targets met ${date === today() ? 'today' : 'on ' + nice(date)}</p><strong>${done}<span> of ${ms.length}</span></strong>
     <p>Streak: <b>${streak()} days</b></p><div class="btns">${water ? `<button class="primary" data-add="day|${date}|water" data-n="${water.quick[0]}">+${water.quick[0]} ml water</button>` : ''}<button data-tab="gym">Open gym</button></div></div>
     <div class="columns">${columns.join('')}</div></section>`;
 }
@@ -201,6 +240,8 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (d.trend) trendId = d.trend;
+  else if (d.prog) progressId = d.prog;
+  else if (d.shift) pickDay(+d.shift ? iso(addDays(fromIso(viewDay()), +d.shift)) : null);
   else if (d.range) trendDays = +d.range;
   else if (d.health) {
     let text = d.health === 'box' ? $('#health-text').value : '';
