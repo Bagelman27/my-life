@@ -327,7 +327,7 @@ function drillCard() {
   if (!drill) drill = due[0] || null;
   if (!drill) return card('Drills', empty('Nothing due. Come back later.'), 'wide');
   return card(`Drill · ${due.length} due`, `<p class="muted">${esc(drill.pos)} · pot ${esc(drill.pot)}bb</p>
-    <p class="playing">You ${cards(drill.hero)} &nbsp; Board ${cards(drill.board)}</p>
+    <p class="playing">You ${cards(drill.hero)}${drill.board.length ? ` &nbsp; Board ${cards(drill.board)}` : ''}</p>
     ${(drill.action || []).map(a => `<p class="muted">${esc(a[0])}: ${esc(a[1])}</p>`).join('')}<p><strong>${esc(drill.q)}</strong></p>
     ${drill.opts.map((o, i) => `<button class="opt ${picked !== null && (i === picked || o[1] === 'best') ? esc(o[1]) : ''}" data-opt="${i}" ${picked !== null ? 'disabled' : ''}>${esc(o[0])}</button>`).join('')}
     ${picked !== null ? `<p>${esc(drill.why)}</p><p class="muted">${esc(drill.take)}</p><button class="primary" data-next="1">Next drill</button>` : ''}`, 'wide');
