@@ -339,7 +339,7 @@ function pokerView() {
   const weekMin = log.filter(l => l.date > iso(addDays(new Date(), -7))).reduce((s, l) => s + l.min, 0);
   return `<div class="grid">${card('Poker Review', `<a class="btn" href="pokerreview:open">Open Poker Review</a> <label class="btn">Load summary<input type="file" accept=".json" data-file="poker" hidden></label>
       <p class="muted">The open button works on the laptop after the one-time setup.</p>${p ? `<p>${esc(p.graded)} graded hands · ${esc(p.mistakes)} mistakes<br><span class="muted">Summary made ${esc(p.made)}${p.lastSession ? ' · last hand played ' + esc(p.lastSession) : ''}</span></p>` : ''}`)}
-    ${drillCard()}
+    ${reviewCard()}${drillCard()}
     ${p && p.worst.length ? card('Mistakes to revisit', p.worst.map(m => `<div class="row"><span class="grow">${cards(m.hero)} <span class="muted">${esc(m.pos)} · ${esc(m.street)} · ${esc(m.date)}</span></span><span>${m.lost.toFixed(1)} bb</span></div>`).join('')) : ''}
     ${spots}
     ${focusCard('poker')}

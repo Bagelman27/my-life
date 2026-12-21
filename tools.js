@@ -256,8 +256,61 @@ document.addEventListener('change', e => {
   }
 });
 
+// ---- Poker Review link: its bankroll, and (laptop) re-reading the summary file by itself ----
+function reviewCard() {
+  const b = (pokerData() || {}).bankroll;
+  const link = window.showOpenFilePicker ? '<div class="btns tool"><button data-linksummary="1">Link the summary file</button><button data-readsummary="1">Refresh from it</button></div><p class="muted">Link it once on this laptop and the app re-reads it each time it opens.</p>' : '';
+  if (!b) return card('Poker Review bankroll', empty('Run "Poker Review (linked)" in the tools folder, then load or link the summary.') + link);
+  const gbp = n => `${n < -0.004 ? '-' : ''}£${Math.abs(+n || 0).toFixed(2)}`;
+  const stat = (label, n) => `<div class="row"><span class="grow">${label}</span><strong class="${n < 0 ? 'late' : ''}">${gbp(n)}</strong></div>`;
+  return card('Poker Review bankroll', `<div class="big">${gbp(b.bankroll)}</div>${stat('Online', b.online)}${stat('Live', b.live)}
+    ${chart((b.line || []).filter(p => isDay(p.x)).map(p => ({ x: p.x, y: +p.y || 0 })), '£')}
+    ${(b.sessions || []).slice(0, 8).map(s => `<div class="row"><span class="grow">${esc(s.where)} ${esc(s.stake)}<br><span class="muted">${isDay(s.date) ? nice(s.date) : 'No date'}, ${+s.hours || 0} h${s.hands ? `, ${+s.hands} hands` : ''}</span></span><span class="${s.result < 0 ? 'late' : ''}">${gbp(s.result)}</span></div>`).join('')}${link}`);
+}
+// the browser keeps the picked file's handle in its own small database
+const handleStore = (mode, run) => new Promise((done, fail) => {
+  const open = indexedDB.open('life-link', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('h');
+  open.onerror = () => fail(open.error);
+  open.onsuccess = () => { const req = run(open.result.transaction('h', mode).objectStore('h')); req.onsuccess = () => done(req.result); req.onerror = () => fail(req.error); };
+});
+async function takeSummary(handle) {
+  const data = JSON.parse(await (await handle.getFile()).text());
+  if (data.app !== 'poker-summary') throw new Error('not a poker summary');
+  if (JSON.stringify(data) === JSON.stringify(pokerData())) return false;
+  set('poker|summary', data); drill = null; picked = null;
+  return true;
+}
+// ask = a tap, so the browser is allowed to show its permission question
+async function readLinked(ask) {
+  try {
+    const handle = await handleStore('readonly', s => s.get('poker'));
+    if (!handle) return ask && toast('Link the summary file first.');
+    let state = await handle.queryPermission({ mode: 'read' });
+    if (state !== 'granted' && ask) state = await handle.requestPermission({ mode: 'read' });
+    if (state !== 'granted') return;
+    if (await takeSummary(handle)) { toast('Poker Review summary updated'); if (!typing()) render(); }
+    else if (ask) toast('Already up to date');
+  } catch (e) { if (ask) toast('Could not read the linked file.'); }
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-linksummary],[data-readsummary]');
+  if (!t) return;
+  if (t.dataset.readsummary) return readLinked(true);
+  try {
+    const [handle] = await showOpenFilePicker({ types: [{ accept: { 'application/json': ['.json'] } }] });
+    await takeSummary(handle);
+    await handleStore('readwrite', s => s.put(handle, 'poker'));
+    toast('Linked'); render();
+  } catch (err) { if (err.name !== 'AbortError') toast('Could not link that file.'); }
+});
+
 // called by app.js once the screens exist
 function toolsStart() {
+  if (window.showOpenFilePicker) {
+    readLinked();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') readLinked(); });
+  }
   setInterval(focusTick, 1000);
   focusTick();
   if (focusState()) focusAwake(true);
