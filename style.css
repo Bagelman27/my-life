@@ -288,6 +288,14 @@ i.todo{background:var(--accent-soft)}
 .cell i.todo,.cell i.due{color:#14101c}
 
 .hero{margin:0 2px 20px}
+.pb{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--lime);color:var(--on-good);font-weight:600}
+.bests .row>svg{color:var(--lime)}
+.hit{animation:hit 1.1s var(--ease)}
+.hit .ring,.hit .tick{animation:pop .7s var(--ease)}
+.all-hit{animation:hit 1.6s var(--ease) 2}
+@keyframes hit{30%{background-color:color-mix(in srgb,var(--lime) 24%,transparent)}}
+@keyframes pop{40%{scale:1.35}}
+@media (prefers-reduced-motion:reduce){.hit .ring,.hit .tick{animation:none}}
 .daybar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 2px 14px}
 .daybar p{flex-basis:100%;margin:0}
 @media (max-width:799px){#view[data-tab=today]>.daybar{grid-column:1/-1;order:-1}}

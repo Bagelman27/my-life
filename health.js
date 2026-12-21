@@ -76,8 +76,10 @@ function progressSeries() {
     const monday = mondayOf(fromIso(start)), on = (week, day) => iso(addDays(monday, (week - 1) * 7 + day));
     if (w && w.gymProgress) w.gymProgress().forEach(ex => out.push({ name: ex.name, unit: { bw: 'reps', s: 's', cm: 'cm' }[ex.unit] || 'kg',
       points: ex.points.map(p => ({ x: on(p.week, GYM_DAYS.indexOf(p.day)), y: p.top })) }));
-    const jumps = [['w0', 0], ['w12', 12], ['w24', 24]].map(([id, weeks]) => ({ x: on(weeks + 1, 0), y: parseFloat(JSON.parse(get('gym|tests|' + id, '{}')).standing) })).filter(p => p.y);
-    if (jumps.length) out.push({ name: 'Standing jump', unit: 'cm', points: jumps });
+    [['standing', 'Standing jump'], ['approach', 'Approach jump']].forEach(([kind, name]) => {
+      const points = [['w0', 0], ['w12', 12], ['w24', 24]].map(([id, weeks]) => ({ x: on(weeks + 1, 0), y: parseFloat(JSON.parse(get('gym|tests|' + id, '{}'))[kind]) })).filter(p => p.y);
+      if (points.length) out.push({ name, unit: 'cm', points });
+    });
     out.push({ name: 'Total gym sets', unit: 'sets', points: runningTotal(tickedSets().map(s => ({ x: on(s.week, s.day), y: s.sets }))) });
   }
   out.push({ name: 'Total poker study', unit: 'min', points: runningTotal(list('study').map(s => ({ x: s.date, y: s.min }))) });
@@ -90,11 +92,24 @@ function runningTotal(rows) {
   let sum = 0;
   return Object.keys(byDay).sort().map(x => ({ x, y: sum += byDay[x] }));
 }
+// Points that beat everything logged before them. The first entry isn't a record, and totals always rise.
+function records(series) {
+  let best = -Infinity;
+  return series.points.filter((p, i) => { const beat = i > 0 && p.y > best; best = Math.max(best, p.y); return beat; });
+}
+function bestsCard() {
+  const since = iso(addDays(new Date(), -6));
+  const rows = progressSeries().filter(s => !s.name.startsWith('Total ')).map(s => {
+    const p = records(s).filter(r => r.x >= since && r.x <= today()).pop();
+    return p ? `<div class="row">${ic('star', 'solid')}<span class="grow">${esc(s.name)}</span><strong>${p.y} ${s.unit}</strong></div>` : '';
+  }).join('');
+  return rows ? card('New personal bests', rows, 'bests') : '';
+}
 function progressCard() {
   const all = progressSeries();
   if (!all.length) return card('Progress', empty('Charts appear here once you log weights in Gym, a jump test or poker study.'), 'trends');
   const now = all.find(s => s.name === progressId) || all[0], p = now.points, change = Math.round((p[p.length - 1].y - p[0].y) * 100) / 100;
-  return card('Progress', `${chips('prog', all.map(s => [esc(s.name), esc(s.name)]), esc(now.name))}${p.length > 1 ? `<p class="muted">${change > 0 ? 'Up ' + change : change < 0 ? 'Down ' + -change : 'No change,'} ${now.unit} since ${nice(p[0].x)}</p>` : ''}${chart(p, now.unit)}`, 'trends');
+  return card('Progress', `${chips('prog', all.map(s => [esc(s.name), esc(s.name)]), esc(now.name))}${p.length > 1 ? `<p class="muted">${change > 0 ? 'Up ' + change : change < 0 ? 'Down ' + -change : 'No change,'} ${now.unit} since ${nice(p[0].x)}${!now.name.startsWith('Total ') && records(now).includes(p[p.length - 1]) ? ' <span class="pb">Personal best</span>' : ''}</p>` : ''}${chart(p, now.unit)}`, 'trends');
 }
 
 // ---- Today's headline and activity ----

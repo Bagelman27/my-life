@@ -47,9 +47,9 @@ const empty = t => `<p class="muted">${t}</p>`;
 // ---- Health ----
 function metricRow(m, date) {
   const v = dayVal(date, m.id);
-  if (m.check) return `<div class="row"><span class="grow">${m.name}</span><button class="tick ${v ? 'on' : ''}" data-check="day|${date}|${m.id}" aria-pressed="${!!v}" aria-label="${m.name}">${ic('check')}</button></div>`;
+  if (m.check) return `<div class="row" data-metric="${m.id}"><span class="grow">${m.name}</span><button class="tick ${v ? 'on' : ''}" data-check="day|${date}|${m.id}" aria-pressed="${!!v}" aria-label="${m.name}">${ic('check')}</button></div>`;
   const pct = Math.min(100, m.target ? v / m.target * 100 : 0);
-  return `<div class="row metric"><div class="grow"><div class="name">${m.name} <span class="${pct >= 100 ? 'done' : ''}">${v || 0} <small>of ${m.target} ${m.unit}</small></span></div></div>${ring(pct, pct >= 100)}
+  return `<div class="row metric" data-metric="${m.id}"><div class="grow"><div class="name">${m.name} <span class="${pct >= 100 ? 'done' : ''}">${v || 0} <small>of ${m.target} ${m.unit}</small></span></div></div>${ring(pct, pct >= 100)}
     ${(m.quick || []).map(q => `<button data-add="day|${date}|${m.id}" data-n="${q}">+${q}</button>`).join('')}
     <input type="number" inputmode="decimal" min="0" step="any" data-set="day|${date}|${m.id}" value="${v || ''}" aria-label="${m.name} total" placeholder="total"></div>`;
 }
@@ -61,14 +61,33 @@ function dayShare(date) {
   if (!ms.length || !Object.keys(db).some(k => k.startsWith(`day|${date}|`))) return null;
   return ms.filter(m => met(m, date)).length / ms.length;
 }
-// Days in a row with at least half the targets met. An unfinished today doesn't break it.
+// Days in a row with at least half the targets met. One miss in any seven days is forgiven
+// (it doesn't count, but doesn't reset), and an unfinished today never breaks it.
 function streak() {
-  let n = 0;
+  let n = 0, missed = -7;
   for (let i = 0; i < 400; i++) {
-    const share = dayShare(iso(addDays(new Date(), -i)));
-    if (share >= 0.5) n++; else if (i > 0) break;
+    if (dayShare(iso(addDays(new Date(), -i))) >= 0.5) n++;
+    else if (i > 0) {
+      if (i - missed < 7) break;
+      missed = i;
+    }
   }
   return n;
+}
+
+// Marks targets reached since the last redraw of the same day.
+let metBefore = null;
+function celebrate() {
+  const day = viewDay(), all = metrics(), ids = all.filter(m => met(m, day)).map(m => m.id);
+  const before = metBefore;
+  metBefore = { day, ids };
+  if (!before || before.day !== day) return;
+  const fresh = all.filter(m => ids.includes(m.id) && !before.ids.includes(m.id));
+  if (!fresh.length) return;
+  fresh.forEach(m => document.querySelectorAll(`#view [data-metric="${m.id}"]`).forEach(el => el.classList.add('hit')));
+  const done = ids.length === all.length;
+  if (done) document.querySelectorAll('#view .total, #view .tiles').forEach(el => el.classList.add('all-hit'));
+  status(done ? 'All targets met. Great day.' : `${fresh.map(m => m.name).join(' and ')}: target met`);
 }
 function heatmap() {
   const now = new Date(), start = addDays(now, -((now.getDay() + 6) % 7) - 77);
@@ -114,7 +133,7 @@ function healthView() {
   return `${dayBar()}<div class="grid">${card(viewDay() === today() ? 'Today' : nice(viewDay()), checklist(viewDay()), 'wide day')}
     ${sleepCard()}${trendCard()}${progressCard()}${weeklyCard()}${baselineCard()}
     ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg" value="${(get('weight|' + viewDay()) || {}).kg || ''}" aria-label="Weight in kg on ${nice(viewDay())}"><button class="primary">Save weight</button></form>`)}
-    ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met.')}${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
+    ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met. One missed day a week is forgiven.')}${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
     ${healthImportCard()}${jumpCard()}</div>`;
 }
 
@@ -332,7 +351,7 @@ const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">
 const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 function todayView() {
   const d = today(), day = viewDay(), ev = events(d, d), open = todos().filter(t => !t.done);
-  return `${dayBar()}${day === d ? summaryLine() : ''}${hero(day)}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
+  return `${dayBar()}${day === d ? summaryLine() : ''}${hero(day)}${day === d ? bestsCard() : ''}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
     <div>${todaysMeals()}${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
     ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
     ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
@@ -418,6 +437,7 @@ function render() {
   $('#view').dataset.tab = tab;
   if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); foldForms(); }
   else showCurrentWeek();
+  celebrate();
 }
 function flushGym() { const w = gym(); if (w) w.gymFlush(); }
 let gymShown = '';
