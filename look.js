@@ -11,7 +11,7 @@ const LOOK_BGS = {
   plum: ['Plum', '#170b1e'], slate: ['Slate', '#15171b'], light: ['Light', '#f2f2f6']
 };
 const LOOK_CARDS = [['trends', 'Trends'], ['activity', 'Activity'], ['due', 'Due next'], ['meals', 'Meals today'], ['todos', 'Things to do'], ['also', 'Also']];
-let look = { accent: 'purple', bg: 'black', custom: '#1d2a3a', size: 'normal', hide: [], photo: '' };
+let look = { accent: 'purple', bg: 'black', custom: '#1d2a3a', size: 'normal', cards: 'glass', hide: [], photo: '' };
 try { look = { ...look, ...JSON.parse(localStorage.getItem(LOOK_KEY)) }; } catch (e) { /* keep the default */ }
 
 // ---- Colour sums (WCAG contrast) ----
@@ -76,6 +76,7 @@ function lookApply(l = look) {
   root.style.setProperty('--photo', p.photo ? `url("${l.photo}")` : 'none');
   root.toggleAttribute('data-photo', p.photo);
   root.dataset.size = l.size;
+  root.toggleAttribute('data-glass', l.cards !== 'solid');
   root.dataset.hide = l.hide.join(' ');
   document.querySelector('meta[name=theme-color]').content = p.base;
   lookGym(l);
@@ -116,6 +117,7 @@ function lookCard() {
     <label class="row"><span class="grow">Custom colour</span><input type="color" data-lookcolour value="${esc(look.custom)}"></label>
     <div class="btns"><label class="btn">${look.photo ? 'Change photo' : 'Use my own photo'}<input type="file" accept="image/*" data-lookphoto hidden></label>${look.photo ? '<button data-look="nophoto:">Remove photo</button>' : ''}</div>
     <p>Text size</p><div class="chips look" role="group" aria-label="Text size">${chip('size', 'normal', 'Normal')}${chip('size', 'large', 'Large')}</div>
+    <p>Card style</p><div class="chips look" role="group" aria-label="Card style">${chip('cards', 'glass', 'Glass')}${chip('cards', 'solid', 'Solid')}</div>
     <p>Cards on Today</p>${LOOK_CARDS.map(([id, name]) => { const on = !look.hide.includes(id); return `<div class="row"><span class="grow">${name}</span><button class="tick ${on ? 'on' : ''}" data-look="card:${id}" aria-pressed="${on}" aria-label="Show ${name}">${ic('check')}</button></div>`; }).join('')}`);
 }
 

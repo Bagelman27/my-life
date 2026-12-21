@@ -487,3 +487,17 @@ button.icon.tool{width:44px}
 .targets{list-style:none;padding:0;margin:0 0 6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px 12px}
 .targets span{font-weight:700}
 .big.late{font-size:2.6rem}
+
+/* glass cards: see-through, blurred, lit from the top edge, over soft colour for the blur to catch */
+html[data-glass]:not([data-photo]) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(60% 45% at 8% 8%,color-mix(in srgb,var(--accent) 45%,transparent),transparent 70%),
+  radial-gradient(55% 40% at 100% 42%,color-mix(in srgb,var(--lime) 17%,transparent),transparent 70%),
+  radial-gradient(75% 50% at 25% 100%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 70%)}
+html[data-glass] :is(.panel,.trio,#quick,#edit){background:color-mix(in srgb,var(--panel) 56%,transparent);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);border:1px solid color-mix(in srgb,var(--ink) 11%,transparent);border-top-color:color-mix(in srgb,var(--ink) 24%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+html[data-glass] :is(#quick,#edit){background:color-mix(in srgb,var(--panel) 80%,transparent)}
+html[data-glass] #nav{background:color-mix(in srgb,var(--panel) 62%,transparent)}
+@media (min-width:800px){html[data-glass] #nav{background:transparent;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  html[data-glass] body::before{display:none}
+  html[data-glass] :is(.panel,.trio,#quick,#edit,#nav){background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
