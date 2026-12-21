@@ -538,7 +538,7 @@ document.addEventListener('click', async e => {
     picked = +d.opt;
     const k = 'card|' + drillKey(drill), old = get(k, { box: 0 }), grade = drill.opts[picked][1];
     const box = grade === 'best' ? Math.min(5, old.box + 1) : grade === 'ok' ? Math.max(1, old.box) : 0;
-    set(k, { box, due: Date.now() + GAPS_MIN[box] * 60000 });
+    set(k, { box, due: Date.now() + GAPS_MIN[box] * 60000, answer: drill.opts[picked][0], grade, at: Date.now() });
   }
   else if (d.next) { drill = null; picked = null; }
   else if (d.toggle) set('cfg|' + d.toggle, { ...get('cfg|' + d.toggle, {}), on: !metric(METRICS.find(m => m.id === d.toggle)).on });
@@ -575,7 +575,7 @@ document.addEventListener('change', async e => {
         const data = JSON.parse(text);
         if (d.file === 'poker') {
           if (data.app !== 'poker-summary') throw new Error('not a poker summary');
-          set('poker|summary', data); drill = null; picked = null;
+          applyLink(data);
         } else if (d.file === 'private') {
           if (data.app !== 'gym-private') throw new Error('not a private gym settings file');
           set('private|gym', data); reloadGym();

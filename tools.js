@@ -256,10 +256,10 @@ document.addEventListener('change', e => {
   }
 });
 
-// ---- Poker Review link: its bankroll, and (laptop) re-reading the summary file by itself ----
+// ---- Poker Review link: its bankroll, and (laptop) keeping in step with the summary file ----
 function reviewCard() {
   const b = (pokerData() || {}).bankroll;
-  const link = window.showOpenFilePicker ? '<div class="btns tool"><button data-linksummary="1">Link the summary file</button><button data-readsummary="1">Refresh from it</button></div><p class="muted">Link it once on this laptop and the app re-reads it each time it opens.</p>' : '';
+  const link = window.showOpenFilePicker ? '<div class="btns tool"><button data-linksummary="1">Link the summary file</button><button data-readsummary="1">Sync with it</button></div><p class="muted">Link it once on this laptop. Sessions and drill answers then travel both ways.</p>' : '';
   if (!b) return card('Poker Review bankroll', empty('Run "Poker Review (linked)" in the tools folder, then load or link the summary.') + link);
   const gbp = n => `${n < -0.004 ? '-' : ''}£${Math.abs(+n || 0).toFixed(2)}`;
   const stat = (label, n) => `<div class="row"><span class="grow">${label}</span><strong class="${n < 0 ? 'late' : ''}">${gbp(n)}</strong></div>`;
@@ -274,42 +274,75 @@ const handleStore = (mode, run) => new Promise((done, fail) => {
   open.onerror = () => fail(open.error);
   open.onsuccess = () => { const req = run(open.result.transaction('h', mode).objectStore('h')); req.onsuccess = () => done(req.result); req.onerror = () => fail(req.error); };
 });
-async function takeSummary(handle) {
-  const data = JSON.parse(await (await handle.getFile()).text());
-  if (data.app !== 'poker-summary') throw new Error('not a poker summary');
-  if (JSON.stringify(data) === JSON.stringify(pokerData())) return false;
-  set('poker|summary', data); drill = null; picked = null;
-  return true;
+// ---- Two-way link: the file carries Poker Review's changes here and yours back to it ----
+// Newest change wins. link = what Poker Review has; fromApp = what this app has, read by tools/poker_export.py.
+function applyLink(data) {
+  const { link, fromApp, ...summary } = data;
+  let changed = false;
+  const take = (k, v, at) => { db[k] = { v, u: at }; changed = true; };
+  if (symbol() === '£') for (const [id, r] of Object.entries((link || {}).sess || {})) {
+    const k = 'sess|' + id, v = r.v, old = db[k];
+    if (!(r.at > 0) || (old && old.u >= r.at) || (!old && !v)) continue;
+    if (v && !(isDay(v.date) && typeof v.stake === 'string' && Number.isFinite(v.hours) && Number.isFinite(v.result))) continue;
+    if (JSON.stringify(old && old.v) !== JSON.stringify(v)) take(k, v, r.at);
+  }
+  for (const [key, c] of Object.entries((link || {}).cards || {})) {
+    const k = 'card|' + key, mine = get(k);
+    if (Number.isFinite(c.due) && c.at > 0 && (!mine || (mine.at || db[k].u) < c.at)) take(k, { box: +c.box || 0, due: c.due, at: c.at }, Math.max(c.at, db[k] ? db[k].u + 1 : 0));
+  }
+  if (JSON.stringify(summary) !== JSON.stringify(pokerData())) { set('poker|summary', summary); drill = null; picked = null; changed = true; }
+  else if (changed) { persist(); onChange(); }
+  return changed;
 }
+function fromApp() {
+  const sess = {}, cards = {};
+  for (const [k, r] of Object.entries(db)) {
+    if (k.startsWith('sess|')) sess[k.slice(5)] = { v: r.v, u: r.u };
+    else if (k.startsWith('card|') && r.v && r.v.answer) cards[k.slice(5)] = r.v;
+  }
+  return { currency: symbol(), sess, cards };
+}
+let linkBusy = false;
 // ask = a tap, so the browser is allowed to show its permission question
-async function readLinked(ask) {
+async function syncLinked(ask) {
+  if (linkBusy) return;
+  linkBusy = true;
   try {
     const handle = await handleStore('readonly', s => s.get('poker'));
-    if (!handle) return ask && toast('Link the summary file first.');
-    let state = await handle.queryPermission({ mode: 'read' });
-    if (state !== 'granted' && ask) state = await handle.requestPermission({ mode: 'read' });
+    if (!handle) { if (ask) toast('Link the summary file first.'); return; }
+    let state = await handle.queryPermission({ mode: 'readwrite' });
+    if (state !== 'granted' && ask) state = await handle.requestPermission({ mode: 'readwrite' });
     if (state !== 'granted') return;
-    if (await takeSummary(handle)) { toast('Poker Review summary updated'); if (!typing()) render(); }
-    else if (ask) toast('Already up to date');
-  } catch (e) { if (ask) toast('Could not read the linked file.'); }
+    const data = JSON.parse(await (await handle.getFile()).text());
+    if (data.app !== 'poker-summary') throw new Error('not a poker summary');
+    const changed = applyLink(data), mine = fromApp();
+    if (JSON.stringify(mine) !== JSON.stringify(data.fromApp)) {
+      const out = await handle.createWritable();
+      await out.write(JSON.stringify({ ...data, fromApp: mine }));
+      await out.close();
+    }
+    if (changed) { toast('Updated from Poker Review'); if (!typing()) render(); }
+    else if (ask) toast('Up to date');
+  } catch (e) { if (ask) toast('Could not read or write the linked file.'); }
+  finally { linkBusy = false; }
 }
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-linksummary],[data-readsummary]');
   if (!t) return;
-  if (t.dataset.readsummary) return readLinked(true);
+  if (t.dataset.readsummary) return syncLinked(true);
   try {
     const [handle] = await showOpenFilePicker({ types: [{ accept: { 'application/json': ['.json'] } }] });
-    await takeSummary(handle);
+    if (JSON.parse(await (await handle.getFile()).text()).app !== 'poker-summary') throw new Error('not a poker summary');
     await handleStore('readwrite', s => s.put(handle, 'poker'));
-    toast('Linked'); render();
+    await syncLinked(true); render();
   } catch (err) { if (err.name !== 'AbortError') toast('Could not link that file.'); }
 });
 
 // called by app.js once the screens exist
 function toolsStart() {
   if (window.showOpenFilePicker) {
-    readLinked();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') readLinked(); });
+    syncLinked();
+    setInterval(() => syncLinked(), 5000); // also while hidden: you are usually in Poker Review by then
   }
   setInterval(focusTick, 1000);
   focusTick();
