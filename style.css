@@ -5,11 +5,15 @@
   --bar:rgba(22,22,25,.82);color-scheme:dark;
   --display:system-ui,-apple-system,"Segoe UI",sans-serif;
   --ease:cubic-bezier(.22,1,.36,1);
+  /* the rest are only changed by look.js, which works them out from the chosen background */
+  --solid:#fff;--solid-ink:#000;--solid-accent:#7c3aed;--ring:#5b5b66;--topbar:rgba(0,0,0,.86);--on-mark:#14101c;--on-bad:#14170a;
+  --h1:#2f2257;--h2:#4c2d99;--h3:#7c3aed;--h4:#b49cf7;--area-poker:#7c5cd6;--area-calendar:#2f74d0;
+  --t-water:#4cc9f0;--t-protein:#c6f432;--t-calories:#ff8a65;--t-sleep:#a78bfa;--t-steps:#ffd166;--t-supplements:#f28cb1;--t-workout:#7ee0b8;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;caret-color:var(--accent)}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;caret-color:var(--accent)}
 ::selection{background:var(--accent);color:var(--accent-ink)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 svg.ic{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -123,7 +127,7 @@ i.todo{background:var(--accent)}
 .red{color:var(--bad)}
 .opt{display:flex;width:100%;margin-top:8px;justify-content:flex-start;text-align:left;padding:10px 14px}
 .opt.best{background:var(--good);color:var(--on-good)}
-.opt.bad{background:var(--bad);color:var(--on-good)}
+.opt.bad{background:var(--bad);color:var(--on-bad)}
 .opt.ok{background:var(--soft)}
 
 #gym{width:100%;border:0;border-radius:18px;height:calc(100vh - 170px);height:calc(100dvh - 170px - env(safe-area-inset-bottom))}
@@ -142,8 +146,8 @@ i.todo{background:var(--accent)}
   .block{max-width:640px}
   .metric input{width:7em}
   .cal .cell{min-height:92px}
-  .cell i{height:auto;margin:0;padding:1px 5px;font-size:.68rem;white-space:nowrap;text-overflow:ellipsis;text-align:left;color:#fff}
-  .cell i.todo{color:#101b33}
+  .cell i{height:auto;margin:0;padding:1px 5px;font-size:.68rem;white-space:nowrap;text-overflow:ellipsis;text-align:left;color:var(--on-mark)}
+  .cell i.todo{color:var(--on-mark)}
   .cell i.event{color:var(--panel)}
   #gym{height:calc(100vh - 100px)}
 }
@@ -210,8 +214,8 @@ ol li{margin-bottom:6px}
 /* one colour per area */
 a.row.area-health>svg:first-child{color:var(--bad)}
 a.row.area-food>svg:first-child{color:var(--good)}
-a.row.area-poker>svg:first-child{color:#7c5cd6}
-a.row.area-calendar>svg:first-child{color:#2f74d0}
+a.row.area-poker>svg:first-child{color:var(--area-poker)}
+a.row.area-calendar>svg:first-child{color:var(--area-calendar)}
 @media (min-width:800px){.heat{max-width:360px}}
 
 /* ===== Phone: one column, thumb-sized where it matters, forms folded away ===== */
@@ -250,9 +254,9 @@ a.row.area-calendar>svg:first-child{color:#2f74d0}
   .split{display:grid;grid-template-columns:minmax(0,1fr);gap:0 16px;align-items:start}
   .rail{min-width:0}
   /* deadlines read as a table: title on the left, date on the right */
-  .split.school>.group .row>.grow{display:flex;justify-content:space-between;align-items:center;gap:16px}
-  .split.school>.group .row>.grow br{display:none}
-  .split.school>.group .row>.grow>span{flex:none;text-align:right}
+  .split.school .deadlines .row>.grow{display:flex;justify-content:space-between;align-items:center;gap:16px}
+  .split.school .deadlines .row>.grow br{display:none}
+  .split.school .deadlines .row>.grow>span{flex:none;text-align:right}
   /* today's figures as a compact list */
   .cols .tiles{grid-template-columns:minmax(0,1fr);gap:0}
   .cols .tiles .row{flex-wrap:nowrap;align-items:center;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:6px 0;gap:6px}
@@ -279,13 +283,13 @@ h1 span{color:var(--muted)}
 .group>h2{font-weight:500}
 .panel{border-radius:16px}
 button,.btn{border-radius:999px}
-button.primary{background:#fff;color:#000}
+button.primary{background:var(--solid);color:var(--solid-ink)}
 .cell,.tiles .row,.opt{border-radius:12px}
 .cell{border-radius:10px}
 .big,.count,.versus strong,.gauge strong{font-weight:500}
-.chips button[aria-pressed=true]{background:#fff;color:#000}
+.chips button[aria-pressed=true]{background:var(--solid);color:var(--solid-ink)}
 i.todo{background:var(--accent-soft)}
-.cell i.todo,.cell i.due{color:#14101c}
+.cell i.todo,.cell i.due{color:var(--on-mark)}
 
 .hero{margin:0 2px 20px}
 .phone-hero>p{margin:10px 2px 0}
@@ -338,14 +342,14 @@ button.gymrow{display:flex;width:100%;gap:12px;padding:8px 0;background:none;tex
 .legend{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin:0 0 4px;font-size:.72rem;color:var(--muted)}
 .legend i{width:12px;height:12px;border-radius:3px}
 .week-grid i.l0,.legend i.l0,.heat i.l0{background:var(--fill)}
-.week-grid i.l1,.legend i.l1,.heat i.l1{background:#2f2257}
-.week-grid i.l2,.legend i.l2,.heat i.l2{background:#4c2d99}
-.week-grid i.l3,.legend i.l3,.heat i.l3{background:#7c3aed}
-.week-grid i.l4,.legend i.l4,.heat i.l4{background:#b49cf7}
+.week-grid i.l1,.legend i.l1,.heat i.l1{background:var(--h1)}
+.week-grid i.l2,.legend i.l2,.heat i.l2{background:var(--h2)}
+.week-grid i.l3,.legend i.l3,.heat i.l3{background:var(--h3)}
+.week-grid i.l4,.legend i.l4,.heat i.l4{background:var(--h4)}
 
 @media (max-width:799px){
   #nav{left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));padding:5px;border:1px solid var(--line);border-radius:22px}
-  #nav button[aria-current=page]{background:#fff;color:#000;border-radius:16px}
+  #nav button[aria-current=page]{background:var(--solid);color:var(--solid-ink);border-radius:16px}
   #nav button[aria-current=page]::after{display:none}
   #view{display:flex;flex-direction:column}
   .board,.cols,.cols>div{display:contents}
@@ -358,10 +362,10 @@ button.gymrow{display:flex;width:100%;gap:12px;padding:8px 0;background:none;tex
   h1 span{font-size:.62em}
 }
 @media (min-width:800px){
-  #nav{left:0;right:0;bottom:auto;width:auto;flex-direction:row;justify-content:center;align-items:center;gap:6px;padding:14px 16px;border:0;background:rgba(0,0,0,.86)}
+  #nav{left:0;right:0;bottom:auto;width:auto;flex-direction:row;justify-content:center;align-items:center;gap:6px;padding:14px 16px;border:0;background:var(--topbar)}
   #nav button{background:var(--panel);border-radius:999px;justify-content:center;padding:0 16px;min-height:38px;gap:8px}
   #nav button svg{display:none}
-  #nav button[aria-current=page]{background:#fff;color:#000}
+  #nav button[aria-current=page]{background:var(--solid);color:var(--solid-ink)}
   #page{margin:0 auto;padding:86px 28px 32px}
   h1{font-size:2.2rem}
   .hero{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2.4fr);gap:28px;align-items:end}
@@ -373,7 +377,7 @@ button.gymrow{display:flex;width:100%;gap:12px;padding:8px 0;background:none;tex
   #gym{height:calc(100vh - 150px)}
 }
 @media (min-width:1100px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}}
-button.tick:not(.on){box-shadow:inset 0 0 0 2px #5b5b66}
+button.tick:not(.on){box-shadow:inset 0 0 0 2px var(--ring)}
 .alerts a.row>svg:first-child{color:var(--lime)}
 .weekbars{display:flex;gap:6px;height:118px;padding-bottom:8px}
 .weekbars>div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;font-size:.7rem;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -386,7 +390,7 @@ select{min-width:0}
 form[data-form=plan] select[name=meal]{flex:1 1 140px}
 .scroll{max-height:240px;overflow-y:auto}
 .plan .chips b{color:var(--accent-soft)}
-.plan .chips button[aria-pressed=true] b{color:var(--accent)}/* food tables */
+.plan .chips button[aria-pressed=true] b{color:var(--solid-accent)}/* food tables */
 .builder input[type=search],.builder input[data-foodname]{width:100%;margin:8px 0}
 button.food{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin:4px 0;text-align:left;border-radius:14px}
 button.food .muted{font-size:.8rem}
@@ -405,8 +409,8 @@ h3.when:first-child{margin-top:0}
 @media (min-width:800px){#fab{bottom:24px;right:24px}#quick{margin:auto;border-radius:24px}}
 #quick form input:not([type=hidden]){flex:1;min-width:0}
 /* message bar, swipes, chart marker, fades */
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 160px);z-index:30;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);min-height:48px;padding:6px 8px 6px 18px;border-radius:999px;background:#fff;color:#000;font-weight:600;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.55)}
-#toast button{min-height:36px;background:#000;color:#fff}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 160px);z-index:30;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);min-height:48px;padding:6px 8px 6px 18px;border-radius:999px;background:var(--solid);color:var(--solid-ink);font-weight:600;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+#toast button{min-height:36px;background:var(--solid-ink);color:var(--solid)}
 @media (min-width:800px){#toast{bottom:24px}}
 #view .row:has(button[data-done],button[data-got],button[data-del],button[data-unneed]){touch-action:pan-y}
 #view .row.swipe-tick{background:color-mix(in srgb,var(--lime) 22%,transparent)}
@@ -443,7 +447,7 @@ svg[data-points],.weekbars [title],.week-grid [title],.heat [title]{cursor:point
 }/* stepper, tab badge, drag handle */
 .builder button.step{width:36px;min-height:36px;padding:0;flex:none}
 #nav button{position:relative}
-.badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:var(--on-good);font:700 .68rem/18px system-ui,sans-serif}
+.badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:var(--on-bad);font:700 .68rem/18px system-ui,sans-serif}
 @media (min-width:800px){.badge{position:static}}
 @media (max-width:799px){
   #quick .sheet-head{position:relative;padding-top:10px;touch-action:none;cursor:grab}
@@ -458,3 +462,28 @@ svg[data-points],.weekbars [title],.week-grid [title],.heat [title]{cursor:point
 #edit label.half{flex:1 1 40%}
 #edit label input{width:100%;flex:none}
 #edit button.primary{flex:1 1 100%}
+
+/* appearance (look.js) */
+html[data-size=large]{font-size:112.5%}
+html[data-photo] body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,.7)),var(--photo) center/cover no-repeat}
+html[data-hide~=trends] #view[data-tab=today] .trends,html[data-hide~=activity] #view[data-tab=today] .activity,html[data-hide~=due] #view[data-tab=today] .due,
+html[data-hide~=meals] #view[data-tab=today] .meals,html[data-hide~=todos] #view[data-tab=today] .todos,html[data-hide~=also] #view[data-tab=today] .also{display:none!important}
+.chips.look{flex-wrap:wrap;overflow:visible;margin:0;padding:6px 0}
+.chips.look button{min-height:44px}
+.swatch{width:16px;height:16px;flex:none;border-radius:50%;box-shadow:0 0 0 1px var(--ring)}
+input[type=color]{width:64px;padding:4px;cursor:pointer}
+
+/* focus timer, grades, sessions (tools.js) */
+.main{min-width:0}
+form.tool{align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;flex:1 1 130px;min-width:0;font-size:.8rem;color:var(--muted)}
+form .field input,form .field select,.field input,.field select{flex:none;width:100%;min-height:44px}
+.tool button,button.tool,select.tool,.tool input{min-height:44px}
+button.icon.tool{width:44px}
+.module{border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px}
+.module h3{margin:0;font-size:1.05rem}
+.score{display:flex;flex-direction:column;gap:2px;font-size:.72rem;color:var(--muted)}
+.score input{width:5.5em;min-height:44px}
+.targets{list-style:none;padding:0;margin:0 0 6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px 12px}
+.targets span{font-weight:700}
+.big.late{font-size:2.6rem}

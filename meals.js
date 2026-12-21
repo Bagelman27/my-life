@@ -54,7 +54,7 @@ function mealsCard() {
 
 function plannedRow(p) {
   const action = p.eaten ? '<span class="done">Eaten</span>' : p.date <= today() ? `<button data-planeat="${p.key}">Ate this</button>` : '';
-  return mealLine(p, p.slot + ': ') + action + removeButton('data-del', p.key, p.name) + '</div>';
+  return mealLine(p, esc(p.slot) + ': ') + action + removeButton('data-del', p.key, p.name) + '</div>';
 }
 function planCard() {
   const days = Array.from({ length: 7 }, (_, i) => iso(addDays(new Date(), i)));
@@ -75,7 +75,7 @@ function planCard() {
 // Shown on Today when something is planned.
 function todaysMeals() {
   const planned = plannedOn(today());
-  return planned.length ? card('Meals today', planned.map(plannedRow).join(''), 'onday') : '';
+  return planned.length ? card('Meals today', planned.map(plannedRow).join(''), 'onday meals') : '';
 }
 
 // ---- Paste a meal plan written by an AI ----

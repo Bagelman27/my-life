@@ -56,7 +56,7 @@ function foodBuilder() {
       <div id="food-results">${foodResults()}</div>
       ${chosen ? `${chosen}<div id="food-total">${totalText()}</div>
         <input type="text" data-foodname="1" value="${esc(foodName)}" maxlength="60" placeholder="Meal name (optional)" aria-label="Meal name">
-        <div class="btns"><button type="button" class="primary" data-build="eat">Add to today</button><button type="button" data-build="save">Save for later</button></div>` : ''}
+        <div class="btns"><button type="button" class="primary" data-build="eat">Add to ${viewDay() === today() ? 'today' : nice(viewDay())}</button><button type="button" data-build="save">Save for later</button></div>` : ''}
       <p class="muted small">Figures from McCance and Widdowson's Composition of Foods Integrated Dataset, Crown copyright, Open Government Licence v3.0.</p>`;
   }
   return `<details class="fold builder"${builderOpen ? ' open' : ''}><summary>Build a meal from foods</summary>${inner}</details>`;
@@ -66,13 +66,14 @@ function buildMeal(eatNow) {
   const used = basket.filter(p => p.grams > 0);
   if (!used.length) return 'Enter the grams for each food first';
   const short = [...new Set(used.map(p => p.row[0].split(',')[0]))];
+  const shown = viewDay() === today() ? 'today' : nice(viewDay());
   const meal = { name: foodName.trim() || short.join(', ').slice(0, 60), items: short.join(', '), ...mealTotals().totals };
   const same = savedMeals().find(m => m.name.toLowerCase() === meal.name.toLowerCase());
   set('cfg|grams', { ...get('cfg|grams', {}), ...Object.fromEntries(used.map(p => [p.row[0], p.grams])) });
   set(same ? same.key : 'meal|' + newId(), meal);
-  if (eatNow) eat(meal, today());
+  if (eatNow) eat(meal, viewDay());
   basket = []; foodQuery = ''; foodName = ''; builderOpen = false;
-  return eatNow ? `${meal.name} added to today` : `${meal.name} saved`;
+  return eatNow ? `${meal.name} added to ${shown}` : `${meal.name} saved`;
 }
 
 document.addEventListener('toggle', e => {

@@ -50,11 +50,19 @@ function points(id, back, until = 0) {
   }
   return out;
 }
+// Each weigh-in averaged with the others from the six days before it, to smooth out daily swings.
+function weekAverage(days) {
+  const all = points('weight', days + 6), from = iso(addDays(new Date(), 1 - days));
+  return all.filter(p => p.x >= from).map(p => {
+    const since = iso(addDays(fromIso(p.x), -6)), week = all.filter(q => q.x >= since && q.x <= p.x);
+    return { x: p.x, y: Math.round(week.reduce((s, q) => s + q.y, 0) / week.length * 10) / 10 };
+  });
+}
 const chips = (kind, options, chosen) => `<div class="chips">${options.map(([id, name]) => `<button data-${kind}="${id}" aria-pressed="${id === chosen}">${name}</button>`).join('')}</div>`;
 function trendCard() {
   const unit = SERIES.find(s => s[0] === trendId)[2];
   const tint = phone.matches && tab === 'today' && TINT[trendId];
-  return card('Trends', `${chips('trend', SERIES, trendId)}${chips('range', RANGES, trendDays)}<div${tint ? ` style="--series:${tint}"` : ''}>${chart(points(trendId, trendDays), unit)}</div>`, 'trends');
+  return card('Trends', `${chips('trend', SERIES, trendId)}${chips('range', RANGES, trendDays)}<div${tint ? ` style="--series:${tint}"` : ''}>${chart(points(trendId, trendDays), unit, trendId === 'weight' ? weekAverage(trendDays) : null)}</div>`, 'trends');
 }
 function baselineCard() {
   const average = ps => ps.reduce((s, p) => s + p.y, 0) / ps.length;
@@ -126,22 +134,22 @@ function hero(date) {
   const week = programmeWeek(get('cfg|start'), date);
   if (week >= 1 && week <= 24) columns.push(`<div class="col block"><span class="figure">Week ${week} of 24</span><span class="label">${PHASE_NAMES[Math.floor((week - 1) / 4)]}</span>${stripes(24, week - 1, week - 1)}</div>`);
   return `<section class="hero" aria-label="Day at a glance"><div class="total"><p>Targets met ${date === today() ? 'today' : 'on ' + nice(date)}</p><strong>${done}<span> of ${ms.length}</span></strong>
-    <p>Streak: <b>${streak()} days</b></p><div class="btns">${water ? `<button class="primary" data-add="day|${date}|water" data-n="${water.quick[0]}">+${water.quick[0]} ml water</button>` : ''}<button data-tab="gym">Open gym</button></div></div>
+    <p>Streak: <b>${streak()} days</b></p><div class="btns">${water ? `<button class="primary" data-add="day|${date}|water" data-n="${water.quick[0]}">+${water.quick[0]} ml water</button>` : ''}<button data-tab="gym">Open gym</button>${restButton(date)}</div></div>
     <div class="columns">${columns.join('')}</div></section>`;
 }
 // ---- Today on a phone: three rings and compact rows, one colour for each measure ----
-const TINT = { water: '#4cc9f0', protein: '#c6f432', calories: '#ff8a65', sleep: '#a78bfa', steps: '#ffd166', supplements: '#f28cb1', workout: '#7ee0b8' };
+const TINT = Object.fromEntries(['water', 'protein', 'calories', 'sleep', 'steps', 'supplements', 'workout'].map(id => [id, `var(--t-${id})`])); // colours in style.css
 let openMetric = null;
 function phoneHero(date) {
   const ms = metrics(), done = ms.filter(m => met(m, date)).length, three = ms.filter(m => ['water', 'protein', 'calories'].includes(m.id) && m.target);
   const rings = three.map((m, i) => {
     const pct = Math.min(100, dayVal(date, m.id) / m.target * 100), r = 52 - i * 13;
-    return `<circle cx="60" cy="60" r="${r}" stroke="${TINT[m.id]}" opacity=".2"/>${pct ? `<circle cx="60" cy="60" r="${r}" stroke="${TINT[m.id]}" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/>` : ''}`;
+    return `<circle cx="60" cy="60" r="${r}" style="stroke:${TINT[m.id]}" opacity=".2"/>${pct ? `<circle cx="60" cy="60" r="${r}" style="stroke:${TINT[m.id]}" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/>` : ''}`;
   }).join('');
   const values = three.map(m => `<p><span class="muted">${m.name}</span><strong style="color:${TINT[m.id]}">${dayVal(date, m.id)} <small>of ${m.target} ${m.unit}</small></strong></p>`).join('');
   const week = programmeWeek(get('cfg|start'), date);
   return `<section class="hero phone-hero" aria-label="Day at a glance">${three.length ? `<div class="total trio"><svg viewBox="0 0 120 120" aria-hidden="true">${rings}</svg><div>${values}</div></div>` : ''}
-    <p class="muted">${done} of ${ms.length} targets met${date === today() ? '' : ' on ' + nice(date)}, streak ${streak()} days${week >= 1 && week <= 24 ? `<br>Week ${week} of 24, ${PHASE_NAMES[Math.floor((week - 1) / 4)].toLowerCase()}` : ''}</p></section>`;
+    <p class="muted">${done} of ${ms.length} targets met${date === today() ? '' : ' on ' + nice(date)}, streak ${streak()} days${week >= 1 && week <= 24 ? `<br>Week ${week} of 24, ${PHASE_NAMES[Math.floor((week - 1) / 4)].toLowerCase()}` : ''}</p><div class="btns">${restButton(date)}</div></section>`;
 }
 function phoneRow(m, date) {
   const v = dayVal(date, m.id), done = met(m, date), key = `day|${date}|${m.id}`, open = !m.check && openMetric === m.id;
@@ -193,9 +201,25 @@ function weeklyCard() {
   });
   return card('Weekly totals', gymPart + weekBars('Poker study minutes, by week starting', studyRows, 'min'));
 }
+// Older versions only kept the date as words ("Mon, 21 Dec"), so read that if it is all there is.
+function lastBackupDay() {
+  const at = localStorage.getItem('life:lastBackupAt');
+  if (at) return at;
+  const words = (localStorage.getItem('life:lastBackup') || '').replace(/^\D+/, '');
+  if (!words) return null;
+  const year = new Date().getFullYear(), read = new Date(`${words} ${year}`);
+  if (isNaN(read)) return null;
+  if (read > new Date()) read.setFullYear(year - 1);
+  return iso(read);
+}
 // Only things that are true right now; the card disappears when there are none.
 function alertsCard() {
   const d = today(), rows = [], plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  // with no sync, the backup file is the only other copy (u = 1 marks the starting links)
+  if (!auth() && Object.values(db).some(r => r.v !== null && r.u > 1)) {
+    const at = lastBackupDay(), since = at ? Math.round((fromIso(d) - fromIso(at)) / 86400000) : null;
+    if (since === null || since >= 14) rows.push(linkRow('settings', since === null ? 'Not backed up yet' : `Last backed up ${since} days ago`, ''));
+  }
   const soon = iso(addDays(new Date(), 3)), open = tasks().filter(t => !t.done);
   const late = open.filter(t => t.due < d).length, near = open.filter(t => t.due >= d && t.due <= soon).length;
   if (late) rows.push(linkRow('school', plural(late, 'deadline') + ' overdue', ''));

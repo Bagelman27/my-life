@@ -27,7 +27,8 @@ function toast(text, undo) {
 function offerUndo(label) {
   const before = new Map(Object.keys(db).map(k => [k, JSON.stringify(db[k].v)]));
   setTimeout(() => {
-    const changed = [...before].filter(([k, v]) => JSON.stringify(db[k].v) !== v);
+    // includes records the action created, such as ticking off a Minerva deadline
+    const changed = Object.keys(db).map(k => [k, before.get(k) ?? 'null']).filter(([k, v]) => JSON.stringify(db[k].v) !== v);
     if (changed.length) toast(label, () => { changed.forEach(([k, v]) => set(k, JSON.parse(v))); render(); });
   });
 }

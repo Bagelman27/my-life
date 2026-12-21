@@ -184,7 +184,7 @@ function openEdit(key) {
     <form data-form="editmeal" data-key="${key}">
       <label>Name<input type="text" name="name" required maxlength="60" value="${esc(meal.name)}"></label>
       <label>Ingredients<input type="text" name="items" maxlength="300" value="${esc(meal.items || '')}" placeholder="2 eggs, 100g rice"></label>
-      ${MACROS.map(([id]) => `<label class="half">${labels[id]}<input class="macro" type="number" name="${id}" min="0" max="10000" step="any" inputmode="decimal" data-auto="1" value="${meal[id] || ''}"></label>`).join('')}
+      ${MACROS.map(([id]) => `<label class="half">${labels[id]}<input class="macro" type="number" name="${id}" min="0" max="10000" step="any" inputmode="decimal" data-auto="1" value="${+meal[id] || ''}"></label>`).join('')}
       <button class="primary">Save changes</button></form>`;
   editSheet().showModal();
 }

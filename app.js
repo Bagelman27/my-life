@@ -70,11 +70,15 @@ function dayShare(date) {
 }
 // Days in a row with at least half the targets met. One miss in any seven days is forgiven
 // (it doesn't count, but doesn't reset), and an unfinished today never breaks it.
+// A day marked rest or sick is passed over, unless you met the targets anyway.
+const resting = date => !!get('rest|' + date);
+const restButton = date => `<button data-restday="${date}" aria-pressed="${resting(date)}">${resting(date) ? 'Rest day ✓' : 'Rest or sick day'}</button>`;
 function streak() {
   let n = 0, missed = -7;
   for (let i = 0; i < 400; i++) {
-    if (dayShare(iso(addDays(new Date(), -i))) >= 0.5) n++;
-    else if (i > 0) {
+    const date = iso(addDays(new Date(), -i));
+    if (dayShare(date) >= 0.5) n++;
+    else if (i > 0 && !resting(date)) {
       if (i - missed < 7) break;
       missed = i;
     }
@@ -111,19 +115,19 @@ function score(days) {
   let hit = 0, all = 0;
   for (let i = 0; i < days; i++) {
     const date = iso(addDays(new Date(), -i));
-    if (!Object.keys(db).some(k => k.startsWith(`day|${date}|`))) continue; // only days you logged anything
+    if (resting(date) || !Object.keys(db).some(k => k.startsWith(`day|${date}|`))) continue; // only days you logged anything, not rest days
     metrics().forEach(m => { all++; if (met(m, date)) hit++; });
   }
   return all ? Math.round(hit / all * 100) : null;
 }
 
-function chart(points, unit) {
+function chart(points, unit, average) {
   if (points.length < 2) return empty(points.length ? `${points[0].y} ${unit} on ${nice(points[0].x)}. One more entry draws the line.` : 'Nothing logged yet.');
-  const ys = points.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const ys = points.map(p => p.y), all = ys.concat((average || []).map(p => p.y)), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
   const t0 = fromIso(points[0].x), t1 = fromIso(points[points.length - 1].x) - t0 || 1;
-  const xy = points.map(p => `${(8 + (fromIso(p.x) - t0) / t1 * 304).toFixed(1)},${(92 - (p.y - lo) / span * 76).toFixed(1)}`);
-  return `<svg viewBox="0 0 320 112" data-points="${points.map(p => p.x + '|' + p.y).join(';')}" data-unit="${unit}" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--series,var(--lime))" stop-opacity=".28"/><stop offset="1" stop-color="var(--series,var(--lime))" stop-opacity="0"/></linearGradient></defs><polygon points="${xy[0].split(',')[0]},96 ${xy.join(' ')} ${xy[xy.length - 1].split(',')[0]},96" fill="url(#area)"/><polyline points="${xy.join(' ')}" fill="none" stroke="var(--series,var(--lime))" stroke-width="2" stroke-linejoin="round"/>${(points.length > 45 ? [] : xy).map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
-    <g fill="var(--muted)" font-size="10"><text x="8" y="10">${hi} ${unit}</text><text x="8" y="108">${lo} ${unit}</text><text x="312" y="108" text-anchor="end">latest ${ys[ys.length - 1]}</text></g></svg>`;
+  const at = p => `${(8 + (fromIso(p.x) - t0) / t1 * 304).toFixed(1)},${(92 - (p.y - lo) / span * 76).toFixed(1)}`, xy = points.map(at);
+  return `<svg viewBox="0 0 320 112" data-points="${points.map(p => p.x + '|' + p.y).join(';')}" data-unit="${unit}" role="img" aria-label="Trend from ${points[0].y} to ${ys[ys.length - 1]} ${unit}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--series,var(--lime))" stop-opacity=".28"/><stop offset="1" stop-color="var(--series,var(--lime))" stop-opacity="0"/></linearGradient></defs><polygon points="${xy[0].split(',')[0]},96 ${xy.join(' ')} ${xy[xy.length - 1].split(',')[0]},96" fill="url(#area)"/><polyline points="${xy.join(' ')}" fill="none" stroke="var(--series,var(--lime))" stroke-width="2" stroke-linejoin="round"/>${average ? `<polyline points="${average.map(at).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3" stroke-linejoin="round"/>` : ''}${(points.length > 45 ? [] : xy).map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--ink)"/>`).join('')}
+    <g fill="var(--muted)" font-size="10"><text x="8" y="10">${hi} ${unit}</text><text x="8" y="108">${lo} ${unit}</text><text x="312" y="108" text-anchor="end">latest ${ys[ys.length - 1]}</text></g></svg>${average ? `<p class="muted">Dashed line: 7-day average, now ${average[average.length - 1].y} ${unit}.</p>` : ''}`;
 }
 
 function jumpCard() {
@@ -140,7 +144,7 @@ function healthView() {
   return `${dayBar()}<div class="grid">${card(viewDay() === today() ? 'Today' : nice(viewDay()), checklist(viewDay()), 'wide day')}
     ${sleepCard()}${trendCard()}${progressCard()}${weeklyCard()}${baselineCard()}
     ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg" value="${(get('weight|' + viewDay()) || {}).kg || ''}" aria-label="Weight in kg on ${nice(viewDay())}"><button class="primary">Save weight</button></form>`)}
-    ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met. One missed day a week is forgiven.')}${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
+    ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met. One missed day a week is forgiven, and rest or sick days are passed over.')}<div class="btns">${restButton(viewDay())}</div>${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
     ${healthImportCard()}${jumpCard()}</div>`;
 }
 
@@ -180,7 +184,7 @@ async function refreshMinerva(force) {
   if (!url || !auth() || !navigator.onLine || (!force && last && Date.now() - last.at < 6 * 3600000)) return;
   try {
     status(`Minerva: ${saveMinerva(await fetchMinerva(url))} items`);
-    if (!document.activeElement.matches('input,textarea,select')) render();
+    if (!typing()) refresh();
   } catch (e) { status('Minerva failed: ' + e.message); }
 }
 // Deadlines from Minerva sit in the same list as your own. Ones more than a week old drop off.
@@ -201,7 +205,7 @@ function minervaCard() {
 const tasks = () => list('school').concat(minervaTasks()).sort((a, b) => a.done - b.done || a.due.localeCompare(b.due));
 function taskRow(t) {
   const late = !t.done && t.due < today();
-  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button><span class="grow ${t.done ? 'struck' : ''}">${esc(shortTitle(t.title))}<br><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}${t.course ? ', ' + esc(t.course) : ''}</span></span>${t.minerva ? '' : `<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button>`}</div>`;
+  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button><span class="grow ${t.done ? 'struck' : ''}">${esc(shortTitle(t.title))}<br><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}${t.course ? ', ' + esc(t.course) : ''}</span></span>${t.minerva ? '' : `<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button>`}</div>`;
 }
 function links(group) {
   const rows = list('link').filter(l => l.group === group);
@@ -209,9 +213,9 @@ function links(group) {
     + `<form data-form="link" data-group="${group}"><input type="text" name="name" required placeholder="Name"><input type="url" name="url" required placeholder="https://…"><button>Add link</button></form>`;
 }
 function schoolView() {
-  return `<div class="split school">${card('Assignments and deadlines', (groupedTasks(tasks()) || empty('Nothing due.') + startButton('school', 'Add a deadline'))
-    + '<form data-form="school"><input type="text" name="title" required placeholder="What is due"><input type="text" name="course" placeholder="Module"><input type="date" name="due" required><button class="primary">Add</button></form>')}
-    <div class="rail">${minervaCard()}
+  return `<div class="split school"><div class="main">${card('Assignments and deadlines', (groupedTasks(tasks()) || empty('Nothing due.') + startButton('school', 'Add a deadline'))
+    + '<form data-form="school"><input type="text" name="title" required placeholder="What is due"><input type="text" name="course" placeholder="Module"><input type="date" name="due" aria-label="Due date, or end the title with a day"><button class="primary">Add</button></form>', 'deadlines')}${gradeCard()}</div>
+    <div class="rail">${focusCard('school')}${uniCard()}${minervaCard()}
     ${card('School sites', links('school'))}</div></div>`;
 }
 
@@ -304,7 +308,7 @@ async function refreshLinked(force) {
   const note = problems.join('. ') || `${events.length} events from ${links.length} link${links.length > 1 ? 's' : ''}`;
   set('cal|import', { at: today(), synced: Date.now(), events: events.slice(0, 1500), note });
   status(problems.length ? 'Calendar failed: ' + note : note);
-  if (!document.activeElement.matches('input,textarea,select')) render();
+  if (!typing()) refresh();
 }
 
 // ---- Poker ----
@@ -330,17 +334,18 @@ function drillCard() {
 }
 function pokerView() {
   const p = pokerData();
-  const spots = p ? Object.entries(p.spots).map(([how, rows]) => card(`Costliest by ${how.toLowerCase()}`, rows.slice(0, 5).map(r => `<div class="row"><span class="grow">${esc(r.name)} <span class="muted">${r.count} hands${r.few ? ', few' : ''}</span></span><span>${r.lost.toFixed(1)} bb</span></div>`).join('') || empty('Grade some hands in Poker Review first.'))).join('') : '';
+  const spots = p ? Object.entries(p.spots).map(([how, rows]) => card(`Costliest by ${esc(how.toLowerCase())}`, rows.slice(0, 5).map(r => `<div class="row"><span class="grow">${esc(r.name)} <span class="muted">${esc(r.count)} hands${r.few ? ', few' : ''}</span></span><span>${r.lost.toFixed(1)} bb</span></div>`).join('') || empty('Grade some hands in Poker Review first.'))).join('') : '';
   const log = list('study').sort((a, b) => b.date.localeCompare(a.date));
   const weekMin = log.filter(l => l.date > iso(addDays(new Date(), -7))).reduce((s, l) => s + l.min, 0);
   return `<div class="grid">${card('Poker Review', `<a class="btn" href="pokerreview:open">Open Poker Review</a> <label class="btn">Load summary<input type="file" accept=".json" data-file="poker" hidden></label>
-      <p class="muted">The open button works on the laptop after the one-time setup.</p>${p ? `<p>${p.graded} graded hands · ${p.mistakes} mistakes<br><span class="muted">Summary made ${esc(p.made)}${p.lastSession ? ' · last hand played ' + esc(p.lastSession) : ''}</span></p>` : ''}`)}
+      <p class="muted">The open button works on the laptop after the one-time setup.</p>${p ? `<p>${esc(p.graded)} graded hands · ${esc(p.mistakes)} mistakes<br><span class="muted">Summary made ${esc(p.made)}${p.lastSession ? ' · last hand played ' + esc(p.lastSession) : ''}</span></p>` : ''}`)}
     ${drillCard()}
     ${p && p.worst.length ? card('Mistakes to revisit', p.worst.map(m => `<div class="row"><span class="grow">${cards(m.hero)} <span class="muted">${esc(m.pos)} · ${esc(m.street)} · ${esc(m.date)}</span></span><span>${m.lost.toFixed(1)} bb</span></div>`).join('')) : ''}
     ${spots}
+    ${focusCard('poker')}
     ${card('Study log', `<div class="big">${weekMin} min</div>${empty('In the last 7 days.')}${log.slice(0, 8).map(l => `<div class="row"><span class="muted">${nice(l.date)}</span><span class="grow">${l.min} min · ${esc(l.note)}</span><button class="icon" data-del="${l.key}" aria-label="Delete entry">${ic('close')}</button></div>`).join('')}
       <form data-form="study"><input type="number" name="min" min="1" required placeholder="min"><input type="text" name="note" placeholder="What you studied"><button class="primary">Log</button></form>`)}
-    ${card('Study tools', links('poker'))}</div>`;
+    ${card('Study tools', links('poker'))}${sessionCards()}</div>`;
 }
 
 // ---- Today ----
@@ -352,7 +357,7 @@ function nextUp() {
     const n = daysUntil(t.due);
     return `<div class="row"><span class="count ${n <= 3 ? 'soon' : ''}">${Math.abs(n)}<small>${n < 0 ? 'days late' : n === 1 ? 'day' : 'days'}</small></span>
       <span class="grow"><span class="title">${esc(shortTitle(t.title))}</span><span class="muted">${nice(t.due)}${t.time ? ' at ' + esc(t.time) : ''}</span></span>
-      <button class="tick" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button></div>`;
+      <button class="tick" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button></div>`;
   }).join(''), 'due');
 }
 const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">${ic(id)}<span class="grow">${label}</span><span class="muted">${detail}</span>${ic('right')}</a>`;
@@ -376,12 +381,12 @@ function moreView() {
 // ---- Settings ----
 function settingsView() {
   const c = config(), a = auth();
-  return `<div class="grid">${card('Jump block', `<form data-form="start"><label>Week 1 starts <input type="date" name="start" required value="${esc(get('cfg|start', ''))}"></label><button class="primary">Save</button></form>`)}
+  return `<div class="grid">${lookCard()}${card('Jump block', `<form data-form="start"><label>Week 1 starts <input type="date" name="start" required value="${esc(get('cfg|start', ''))}"></label><button class="primary">Save</button></form>`)}
     ${card('Daily targets', METRICS.map(metric).map(m => `<div class="row"><span class="grow">${m.name}</span>${m.check ? '' : `<input type="number" min="0" step="any" data-target="${m.id}" value="${m.target}" aria-label="${m.name} target"> ${m.unit}`}<button class="tick ${m.on ? 'on' : ''}" data-toggle="${m.id}" aria-pressed="${m.on}" aria-label="Track ${m.name}">${m.on ? 'On' : 'Off'}</button></div>`).join(''))}
     ${card('Sync between iPhone and laptop', `${a ? `<p>Signed in as ${esc(a.email)}.</p><div class="btns"><button class="primary" data-sync="1">Sync now</button><button data-signout="1">Sign out</button></div>`
       : `<p class="muted">Follow SETUP.md, then fill these in on each device.</p><form data-form="signin"><input type="url" name="url" required placeholder="Supabase project URL" value="${esc(c.url)}"><input type="text" name="key" required placeholder="Publishable (anon) key" value="${esc(c.key)}"><input type="email" name="email" required placeholder="Email" autocomplete="username"><input type="password" name="password" required placeholder="Password" autocomplete="current-password"><button class="primary">Sign in and sync</button></form>`}`)}
     ${card('Backup', `<p class="muted">Everything in one file, including gym logs.</p><div class="btns"><button data-backup="1">Save backup</button><label class="btn">Load private gym settings<input type="file" accept=".json" data-file="private" hidden></label><label class="btn">Restore dashboard backup<input type="file" accept=".json" data-file="backup" hidden></label><label class="btn">Import old jump tracker backup<input type="file" accept=".json" data-file="gym" hidden></label></div><p class="muted">Last backup: ${esc(localStorage.getItem('life:lastBackup') || 'never')}</p>`)}
-    ${card('Reminders', empty('Set one or two daily alerts in the iPhone Reminders app, for example 13:00 “Log food and water” and 21:30 “Nightly routine”.'))}</div>`;
+    ${badgeCard()}${card('Reminders', empty('Set one or two daily alerts in the iPhone Reminders app, for example 13:00 “Log food and water” and 21:30 “Nightly routine”.'))}</div>`;
 }
 
 // Half-typed forms are kept on this device (never passwords), so leaving the app loses nothing.
@@ -427,7 +432,18 @@ function foldForms() {
   });
 }
 phone.addEventListener('change', () => render());
+const typing = () => !!document.activeElement && document.activeElement.matches('input,textarea,select');
+// A redraw you did not ask for (sync, new day): opened help panels and pasted text stay as they were.
+function refresh() {
+  const open = [...document.querySelectorAll('#view details[open]:not(.fold) > summary')].map(s => s.textContent);
+  const pasted = [...document.querySelectorAll('#view textarea[id]')].filter(t => t.value).map(t => [t.id, t.value]);
+  render();
+  document.querySelectorAll('#view details:not(.fold) > summary').forEach(s => { if (open.includes(s.textContent)) s.parentElement.open = true; });
+  pasted.forEach(([id, value]) => { const box = document.getElementById(id); if (box) box.value = value; });
+}
+let shownDay = today();
 function render() {
+  shownDay = today();
   if (tab !== 'gym' && !VIEWS[tab]) tab = 'today';
   const current = PHONE_TABS.includes(tab) ? tab : 'more';
   const late = tasks().filter(t => !t.done && t.due < today()).length;
@@ -446,6 +462,7 @@ function render() {
   if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); foldForms(); }
   else showCurrentWeek();
   celebrate();
+  updateBadge();
 }
 function flushGym() { const w = gym(); if (w) w.gymFlush(); }
 let gymShown = '';
@@ -462,7 +479,7 @@ function reloadGym() { $('#gym').contentWindow.location.reload(); }
 // every 30 seconds while open. A change made while a sync is running gets its own run afterwards.
 let timer = null, running = false, again = false;
 function schedule(ms) { clearTimeout(timer); timer = setTimeout(doSync, ms); }
-onChange = () => { status(auth() ? 'Saved. Syncing soon' : 'Saved on this device'); schedule(1000); };
+onChange = () => { updateBadge(); status(auth() ? 'Saved. Syncing soon' : 'Saved on this device'); schedule(1000); };
 async function doSync() {
   clearTimeout(timer); timer = null;
   if (!auth()) return;
@@ -473,8 +490,7 @@ async function doSync() {
     const r = await sync();
     status('Synced ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
     if (r.gymChanged) reloadGym();
-    const busy = document.activeElement && document.activeElement.matches('input,textarea,select');
-    if ((r.pulled || r.gymChanged) && !busy) render();
+    if ((r.pulled || r.gymChanged) && !typing()) refresh();
   } catch (e) {
     status('Sync failed: ' + e.message);
     schedule(15000);
@@ -483,7 +499,11 @@ async function doSync() {
     if (again) { again = false; schedule(300); }
   }
 }
-setInterval(() => { if (document.visibilityState === 'visible' && !running) doSync(); }, 30000);
+setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
+  if (today() !== shownDay && !typing()) refresh(); // left open past midnight: the buttons must mean the new day
+  if (!running) doSync();
+}, 30000);
 window.addEventListener('pagehide', () => { if (timer) doSync(); });
 
 // ---- Events ----
@@ -503,6 +523,7 @@ document.addEventListener('click', async e => {
   else if (d.day) { calDay = d.day; calMonth = d.day.slice(0, 7); }
   else if (d.cleardone) todos().filter(t => t.done).forEach(t => set(t.key, null));
   else if (d.check) set(d.check, get(d.check, 0) ? 0 : 1);
+  else if (d.restday) set('rest|' + d.restday, resting(d.restday) ? null : true);
   else if (d.add) set(d.add, get(d.add, 0) + +d.n);
   else if (d.got) set(d.got, { ...get(d.got), got: !get(d.got).got });
   else if (d.usual) set(d.usual, { ...get(d.usual), usual: !get(d.usual).usual });
@@ -528,6 +549,7 @@ document.addEventListener('click', async e => {
     try {
       await saveFile(`life-backup-${today()}.json`, JSON.stringify({ app: 'life', db }));
       localStorage.setItem('life:lastBackup', nice(today()));
+      localStorage.setItem('life:lastBackupAt', today());
     } catch (err) { status('Backup cancelled'); }
   }
   else return;
@@ -536,7 +558,7 @@ document.addEventListener('click', async e => {
 
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset;
-  if (d.viewday) pickDay(t.value);
+  if (d.viewday) { if (t.value && t.value < '2000') return; pickDay(t.value); }
   else if (d.set) set(d.set, Math.max(0, +t.value || 0));
   else if (d.target) set('cfg|' + d.target, { ...get('cfg|' + d.target, {}), target: Math.max(0, +t.value || 0) });
   else if (d.file && t.files[0]) {
@@ -558,14 +580,25 @@ document.addEventListener('change', async e => {
           if (data.app !== 'gym-private') throw new Error('not a private gym settings file');
           set('private|gym', data); reloadGym();
         } else if (d.file === 'gym') {
+          const w = gym();
+          if (!w) throw new Error('Gym is still loading, try again');
+          w.gymCheck(data);
           if (!data.logs) throw new Error('not a jump tracker backup');
+          if (!confirm(`This gym backup holds ${Object.keys(data.logs).length} logged exercises, saved up to week ${data.week || 1}.\nReplace the gym data on this device with it?`)) { t.value = ''; return; }
           captureGym();
           localStorage.setItem(GYM_KEY, JSON.stringify(data));
           captureGym(); reloadGym(); onChange();
         } else {
-          if (data.app !== 'life') throw new Error('not a dashboard backup');
+          const w = gym();
+          if (!w) throw new Error('Gym is still loading, try again');
+          const records = readBackup(data, w.gymCheck);
+          if (!confirm(`This backup holds:\n${backupSummary(records)}\n\nRestore it? Its entries replace matching ones here. Anything else stays.`)) { t.value = ''; return; }
+          captureGym();
           // Restored records count as new, so a later sync keeps them instead of the server copy.
-          for (const k in data.db) db[k] = { v: data.db[k].v, u: Date.now() };
+          for (const k in records) {
+            if (records[k].v === null && get(k) !== null) continue; // a deletion in the file doesn't remove what is here
+            db[k] = { v: records[k].v, u: stampFor(k) };
+          }
           persist(); applyGym(); reloadGym(); onChange();
         }
         status('Loaded');
@@ -578,6 +611,12 @@ document.addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, v = Object.fromEntries(new FormData(f)), kind = f.dataset.form;
+  // with no date picked, a day typed at the end of the title is used
+  if ((kind === 'todo' || kind === 'school') && !v.due) {
+    const typed = readDate(v.title);
+    if (typed.date) { v.title = typed.title; v.due = typed.date; }
+    else if (kind === 'school') return toast('Add a date, or end the title with a day such as fri.');
+  }
   dropDrafts(f);
   if (kind === 'minerva') {
     set('cfg|minerva', v.url.trim());
@@ -600,6 +639,11 @@ document.addEventListener('submit', async e => {
   else if (kind === 'event') set('event|' + newId(), { title: v.title, date: v.date, time: v.time });
   else if (kind === 'todo') set('todo|' + newId(), { title: v.title, due: v.due, done: false });
   else if (kind === 'study') set('study|' + newId(), { date: today(), min: +v.min, note: v.note });
+  else if (kind === 'focus') focusStart(v);
+  else if (kind === 'module') { if (v.name.trim()) set('module|' + newId(), { name: v.name.trim(), parts: [] }); }
+  else if (kind === 'part') addPart(f.dataset.group, v);
+  else if (kind === 'sess') addSession(v);
+  else if (kind === 'bank') addBank(v);
   else if (kind === 'link') set('link|' + newId(), { group: f.dataset.group, name: v.name, url: v.url });
   else if (kind === 'signin') {
     localStorage.setItem('life:config', JSON.stringify({ url: v.url.trim(), key: v.key.trim() }));
@@ -613,12 +657,16 @@ window.addEventListener('hashchange', () => {
   if (!['', 'today', 'health', 'food'].includes(location.hash.slice(1))) pickedDay = null; // other screens always mean today
   const go = () => { tab = location.hash.slice(1); render(); window.scrollTo(0, 0); };
   // a short cross-fade where the browser can do it
-  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go);
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go).ready.catch(() => {}); // a quick second tap skips the fade
   else go();
 });
-window.addEventListener('storage', e => { if (e.key === GYM_KEY && captureGym()) onChange(); });
+window.addEventListener('storage', e => {
+  if (e.key === GYM_KEY && captureGym()) onChange();
+  // the app open in a second tab: take its changes, or the next save here would wipe them
+  if (e.key === DB_KEY && e.newValue && merge(JSON.parse(e.newValue)) && !typing()) refresh();
+});
 window.addEventListener('online', doSync);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); doSync().then(() => { refreshMinerva(); refreshLinked(); }); } else { if (captureGym() || timer) doSync(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!typing() || today() !== shownDay) refresh(); doSync().then(() => { refreshMinerva(); refreshLinked(); }); } else { if (captureGym() || timer) doSync(); } });
 $('#gym').addEventListener('load', () => { gymShown = ''; captureGym(); if (['today', 'gym', 'health'].includes(tab)) render(); });
 
 // First run: a few starting links, with u = 1 so anything from another device wins.
@@ -630,4 +678,5 @@ persist();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
+toolsStart();
 doSync().then(() => { refreshMinerva(); refreshLinked(); });

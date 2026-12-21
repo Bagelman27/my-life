@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-title" content="Jump block">
 <title>24-week jump block tracker</title>
 <style>
-:root{--bg:#000;--surface:#19191c;--ink:#fafafa;--muted:#a3a3ad;--line:#2f2f35;--accent:#7c3aed;--accent-soft:#2b1f55;--good:#c6f432;--on-good:#14170a;color-scheme:dark}
+:root{--bg:#000;--surface:#19191c;--ink:#fafafa;--muted:#a3a3ad;--line:#2f2f35;--accent:#7c3aed;--accent-soft:#2b1f55;--good:#c6f432;--on-good:#14170a;--fill:#27272b;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:640px;margin:0 auto;padding:16px 14px 64px}
 .cond{font-family:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-stretch:condensed}
 h1{font-size:1.05rem;margin:0;font-weight:700;color:var(--muted)}
@@ -34,7 +34,7 @@ h1{font-size:1.05rem;margin:0;font-weight:700;color:var(--muted)}
 .tab{flex:0 0 auto;min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:.95rem;cursor:pointer}
 .tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tab .ok{color:var(--good);margin-left:4px}
-.tab[aria-selected=true] .ok{color:var(--accent)}
+.tab[aria-selected=true] .ok{color:var(--solid-accent,var(--accent))}
 .stitle{font-size:1.5rem;font-weight:800;margin:0 0 2px}
 .intro{color:var(--muted);margin:0 0 12px;font-size:.92rem}
 .ex{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
@@ -72,6 +72,13 @@ textarea{min-height:80px;resize:vertical}
 .tfields label{font-size:.82rem;color:var(--muted);display:grid;gap:4px}
 .delta{color:var(--good);font-weight:700}
 .loading{color:var(--muted)}
+.plates-btn{min-height:44px;margin-top:8px}
+.plates{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.pfields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pfields label{display:grid;gap:4px;font-size:.82rem;color:var(--muted)}
+.pfields input{min-height:44px}
+.plates table{width:100%;border-collapse:collapse;margin-top:8px;font-size:.88rem;font-variant-numeric:tabular-nums}
+.plates th,.plates td{text-align:left;padding:4px 6px 4px 0;border-bottom:1px solid var(--line);vertical-align:top}
 .filebtn{display:inline-flex;align-items:center}
 main{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(64px,env(safe-area-inset-bottom))}
 .altbar{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:.9rem}
@@ -104,16 +111,16 @@ select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(-
 .exname.plain{text-decoration:none;cursor:default}
 .cnt{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 .tab[aria-selected=true] .cnt{color:var(--bg);opacity:.75}
-#rest{position:fixed;left:8px;right:8px;bottom:8px;z-index:50;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:999px;background:var(--lime,#c6f432);color:#14170a}
+#rest{position:fixed;left:8px;right:8px;bottom:8px;z-index:50;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:999px;background:var(--lime,#c6f432);color:var(--on-good)}
 #rest[hidden]{display:none}
 #rest span{flex:1;font-weight:700;font-variant-numeric:tabular-nums}
 #rest button{min-height:40px;padding:0 12px;border:0;border-radius:999px;background:#14170a;color:#fafafa;font:inherit}
 button.n{min-height:34px;width:100%;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer;font-family:inherit}
-#stepper{position:fixed;left:8px;right:8px;bottom:8px;z-index:60;padding:10px 12px;border:1px solid var(--line);border-radius:20px;background:#19191c;color:#fafafa;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+#stepper{position:fixed;left:8px;right:8px;bottom:8px;z-index:60;padding:10px 12px;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.6)}
 .st-head{display:flex;justify-content:space-between;align-items:center}
 .st-row{display:flex;align-items:center;gap:8px;margin-top:8px}
 .st-row span{flex:1;text-align:center;font-weight:700;font-size:1.2rem;font-variant-numeric:tabular-nums}
-#stepper button{min-width:64px;min-height:44px;border:0;border-radius:999px;background:#27272b;color:#fafafa;font:inherit;cursor:pointer}
+#stepper button{min-width:64px;min-height:44px;border:0;border-radius:999px;background:var(--fill);color:var(--ink);font:inherit;cursor:pointer}
 #stepper .st-row button{font-size:1.4rem}
 </style>
 </head>
@@ -127,7 +134,7 @@ const DAY = { mon: 'Mon', tue: 'Tue', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
 const phaseIdx = w => Math.floor((w - 1) / 4);
 
 let state = { week: 1, tab: null, logs: {}, notes: {}, nightly: {}, alt: false, customNight: [], custom: { added: [], removed: [] }, tests: { w0: {}, w12: {}, w24: {} } };
-let ui = { open: new Set(), showExport: false, resetArmed: false, status: '', edit: false, scope: 'phase' };
+let ui = { open: new Set(), plates: new Set(), showExport: false, resetArmed: false, status: '', edit: false, scope: 'phase' };
 
 function E(name, sets, reps, o = {}) {
   const unit = o.unit || 'kg';
@@ -434,6 +441,73 @@ function suggest(w, ex) {
   return { why: `First time: pick a weight you could lift for ${repTop(ex, 0) + 2} reps, so you finish with about 2 left.`, last };
 }
 
+// What to do next time, from the last session. Text only: nothing is filled in or saved.
+// sets: last time's logged sets; want: how many were prescribed; target(i): reps (or seconds) for set i.
+function nextStep({ unit, sets, want, target, inc, hold }) {
+  if (unit === 'cm' || !sets.length) return '';
+  if (hold) return `Next: hold (${hold})`;
+  const field = unit === 's' ? 'w' : 'r';
+  const hit = sets.length >= want && sets.slice(0, want).every((s, i) => s[field] !== '' && +s[field] >= target(i));
+  if (unit === 's') return hit ? 'Next: +5 s' : 'Next: hold the time';
+  const kgs = sets.map(s => parseFloat(s.w)).filter(n => !isNaN(n)), top = kgs.length ? Math.max(...kgs) : 0;
+  if (unit === 'bw' || top === 0) return hit ? 'Next: +1 rep' : 'Next: hold the reps';
+  if (!hit) return `Next: hold ${top} kg`;
+  return inc ? `Next: ${+(top + inc).toFixed(2)} kg (+${inc})` : `Next: hold ${top} kg`;
+}
+// Self-check, run nextCheck() in the console.
+function nextCheck() {
+  const set = (w, r) => ({ w, r }), eight = () => 8;
+  const go = o => nextStep({ unit: 'kg', want: 2, target: eight, inc: 2.5, sets: [set('60', '8'), set('60', '8')], ...o });
+  return go({}) === 'Next: 62.5 kg (+2.5)' && go({ sets: [set('60', '8'), set('60', '7')] }) === 'Next: hold 60 kg'
+    && go({ sets: [set('60', '8')] }) === 'Next: hold 60 kg' && go({ hold: 'deload' }) === 'Next: hold (deload)'
+    && go({ unit: 'bw', sets: [set('', '8'), set('', '9')] }) === 'Next: +1 rep' && go({ unit: 'cm' }) === '';
+}
+function nextFor(w, ex, prev) {
+  if (!prev) return '';
+  // a new rep target or a percentage load is set by the programme, not by last time
+  const lift = baseLift(ex.name);
+  if (pctRange(ex) && lift && oneRM(lift, w)) return 'Next: the programme % sets the load';
+  if (prev.ex.name !== ex.name || String(prev.ex.reps) !== String(ex.reps)) return '';
+  const sets = prev.log.slice(0, prev.ex.sets).filter(s => s && (ex.unit === 'bw' ? s.r !== '' : s.w !== ''));
+  // several reps short: the hint above already says to drop the weight
+  if (ex.unit === 'kg' && sets.filter((s, i) => s.r !== '' && +s.r <= repBottom(prev.ex, i) - 2).length >= 2) return '';
+  return nextStep({ unit: ex.unit, sets, want: prev.ex.sets, target: i => repTop(prev.ex, i), inc: ex.inc,
+    hold: DL.includes(w) ? 'deload' : w >= 23 ? 'taper' : '' });
+}
+
+// ---- Plates and warm-up sets, for barbell lifts ----
+const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+const isBarbell = ex => ex.unit === 'kg' && /barbell|squat|bench|deadlift|\brdl\b|clean|snatch|hip thrust|overhead press|military press/i.test(ex.name)
+  && !/dumbbell|\bdb\b|machine|split|goblet|cable|smith|leg press|kettlebell|med ball|single|bodyweight/i.test(ex.name);
+const barWeight = () => { const n = parseFloat(localStorage.getItem('gym:bar')); return n >= 0 && n <= 100 ? n : 20; };
+// plates for one side, biggest first; `short` is what the plates cannot make up (total, both sides)
+function platesFor(total, bar) {
+  let side = Math.max(0, (total - bar) / 2);
+  const plates = [];
+  for (const p of PLATES) while (side >= p - 1e-9) { plates.push(p); side -= p; }
+  return { plates, short: +(side * 2).toFixed(2) };
+}
+const loadable = (kg, bar) => bar + Math.max(0, Math.round((kg - bar) / 2.5)) * 2.5;
+const warmups = (kg, bar) => [0.4, 0.6, 0.8].map(p => ({ pct: p * 100, kg: loadable(kg * p, bar) }));
+// Self-check, run plateCheck() in the console.
+function plateCheck() {
+  return platesFor(100, 20).plates.join() === '25,15' && platesFor(62.5, 20).plates.join() === '20,1.25'
+    && platesFor(21, 20).short === 1 && platesFor(10, 20).plates.length === 0
+    && warmups(100, 20).map(s => s.kg).join() === '40,60,80' && warmups(30, 20).every(s => s.kg >= 20)
+    && loadable(41, 15) === 40;
+}
+function plateTable(kg, bar) {
+  if (!(kg > 0 && kg <= 600)) return '<p class="sub">Enter a working weight.</p>';
+  if (kg < bar) return `<p class="sub">${esc(kg)} kg is lighter than the ${bar} kg bar.</p>`;
+  const row = (label, total) => { const p = platesFor(total, bar); return `<tr><th scope="row">${label}</th><td>${+total.toFixed(2)} kg</td><td>${p.plates.join(' + ') || 'bar only'}${p.short ? ` (${p.short} kg short)` : ''}</td></tr>`; };
+  return `<table><thead><tr><th scope="col">Set</th><th scope="col">Total</th><th scope="col">Each side</th></tr></thead><tbody>${warmups(kg, bar).map(s => row(s.pct + '%', s.kg)).join('')}${row('Work', kg)}</tbody></table>`;
+}
+function platesHTML(key, kg) {
+  const bar = barWeight();
+  return `<div class="plates" data-plates="${key}"><div class="pfields"><label>Working weight (kg)<input inputmode="decimal" data-plate="kg" value="${esc(kg ?? '')}"></label>
+    <label>Bar (kg)<input inputmode="decimal" data-plate="bar" value="${bar}"></label></div><div aria-live="polite">${plateTable(parseFloat(kg), bar)}</div></div>`;
+}
+
 function ensureLog(key, n) {
   const log = state.logs[key] || (state.logs[key] = []);
   while (log.length < n) log.push({ w: '', r: '', d: false });
@@ -473,7 +547,7 @@ function nightlyHTML(w) {
   const rows = NIGHTS.map(n => `<div class="nrow" ${cols}><span class="n">${n}${isGameNight(w, n) ? '<br><small>Game</small>' : ''}</span>${list.map(x => {
     if (isGameNight(w, n) && (x.id === 'pogo' || x.id === 'slhop')) return '<span class="skip" aria-label="Skip on game night">–</span>';
     const k = `${w}|${n}|${x.id}`, on = !!state.nightly[k];
-    return `<button class="tk ${on ? 'on' : ''}" data-night="${k}" aria-pressed="${on}" aria-label="${n} ${x.name} done">✓</button>`;
+    return `<button class="tk ${on ? 'on' : ''}" data-night="${k}" aria-pressed="${on}" aria-label="${n} ${esc(x.name)} done">✓</button>`;
   }).join('')}</div>`).join('');
   return `<div class="shead"><h2 class="stitle cond">Nightly injury prevention</h2><button class="btn small" data-edit="1" aria-pressed="${ui.edit}">${ui.edit ? 'Done' : 'Edit'}</button></div><p class="intro">About 10 minutes every night. Keep it easy: it should never feel like a workout.${w > 4 ? ' On game nights, skip the hops and just do the holds.' : ''}${w === 1 ? '' : ` Wall sit holds: ${list[2].rx.split('×')[1].trim()} this phase.`}</p>${cards}${addForm}<div class="sets ngrid">${head}${rows}</div>`;
 }
@@ -489,6 +563,8 @@ function exHTML(w, k, ex) {
   const log = state.logs[key] || [];
   const fields = FIELDS[ex.unit], cols = COLS[ex.unit], one = fields.length === 1;
   const h = suggest(w, ex);
+  const before = ex.unit === 'kg' ? lastEntry(w, ex.name, false) : entriesFor(ex.name, w - 1, 1, -1)[0];
+  const lastSets = before ? filledSets(before.log) : [];
   let complete = true;
   let rows = `<div class="row ${one ? 'one' : ''}"><span></span>${cols.map(c => `<span class="colh">${c}</span>`).join('')}<span></span></div>`;
   for (let i = 0; i < ex.sets; i++) {
@@ -496,19 +572,27 @@ function exHTML(w, k, ex) {
     if (!s.d) complete = false;
     rows += `<div class="row ${one ? 'one' : ''}"><button class="n" data-adjust="${key}" data-i="${i}" data-n="${ex.sets}" aria-label="Adjust ${esc(ex.name)} set ${i + 1}">${i + 1}</button>` +
       fields.map((f, fi) => {
-        const ph = f === 'r' ? repTop(ex, i) : (ex.unit === 's' ? ex.reps : (h && h.per ? h.per[i] : h && h.kg != null ? h.kg : ''));
-        return `<input inputmode="decimal" data-k="${key}" data-n="${ex.sets}" data-i="${i}" data-f="${f}" ${fi === fields.length - 1 ? 'data-last="1"' : ''} value="${esc(s[f])}" placeholder="${esc(ph)}" aria-label="${esc(ex.name)} set ${i + 1} ${cols[fi]}">`;
+        const prev = lastSets[i] || lastSets[lastSets.length - 1];
+        const weight = h && h.per ? h.per[i] : h && h.kg != null ? h.kg : prev ? prev.w : '';
+        // same load as last time: show last time's reps. A new load: show the target.
+        const sameLoad = prev && (ex.unit === 'bw' || String(prev.w) === String(weight));
+        const ph = f === 'r' ? (sameLoad && prev.r !== '' ? prev.r : repTop(ex, i)) : ex.unit === 's' ? (prev && prev.w !== '' ? prev.w : ex.reps) : weight;
+        return `<input inputmode="decimal" data-k="${key}" data-n="${ex.sets}" data-i="${i}" data-f="${f}" ${fi === fields.length - 1 ? 'data-last="1"' : ''} value="${esc(s[f])}" placeholder="${esc(ph)}" ${prev ? 'data-prefill="1"' : ''} aria-label="${esc(ex.name)} set ${i + 1} ${cols[fi]}">`;
       }).join('') +
       `<button class="tk ${s.d ? 'on' : ''}" data-tick="1" data-k="${key}" data-n="${ex.sets}" data-i="${i}" aria-pressed="${!!s.d}" aria-label="Mark set ${i + 1} done">✓</button></div>`;
   }
+  const next = nextFor(w, ex, before);
+  const typed = Math.max(0, ...log.map(s => parseFloat(s && s.w) || 0));
+  const working = typed || (h && h.per ? Math.max(...h.per) : h && h.kg != null ? h.kg : Math.max(0, ...lastSets.map(s => parseFloat(s.w) || 0)));
+  const plates = isBarbell(ex) && working > 0 ? `<button class="btn plates-btn" data-platesfor="${key}" aria-expanded="${ui.plates.has(key)}">Plates and warm-up</button>${ui.plates.has(key) ? platesHTML(key, working) : ''}` : '';
   const sub = [ex.target, ex.note].filter(Boolean).map(t => `<p class="sub">${esc(t)}</p>`).join('');
-  const hintHTML = h ? `<div class="hint"><div>${h.kg != null ? `<strong>Try ${h.per ? h.per.join(' / ') : h.kg} kg</strong>` : ''}${h.why ? `<span class="why">${esc(h.why)}</span>` : ''}${h.last ? `<span class="why">${esc(h.last)}</span>` : ''}</div>${h.kg != null ? `<button class="fill" data-fill="${key}" data-n="${ex.sets}" data-kg="${h.per ? h.per.join(',') : h.kg}">Use</button>` : ''}</div>` : '';
+  const hintHTML = h ? `<div class="hint"><div>${h.kg != null ? `<strong>Try ${h.per ? h.per.join(' / ') : h.kg} kg</strong>` : ''}${h.why ? `<span class="why">${esc(h.why)}</span>` : ''}${h.last ? `<span class="why">${esc(h.last)}${next ? ` · <strong>${esc(next)}</strong>` : ''}</span>` : ''}</div>${h.kg != null ? `<button class="fill" data-fill="${key}" data-n="${ex.sets}" data-kg="${h.per ? h.per.join(',') : h.kg}">Use</button>` : ''}</div>` : '';
   let hist = '';
   if (ui.open.has(ex.name)) {
     const all = entriesFor(ex.name, 1, 24, 1);
     hist = `<div class="hist">${all.length ? all.map(e => `<div>Week ${e.w}: ${esc(fmtLog(e.log, ex.unit))}</div>`).join('') : '<div>No sets logged yet.</div>'}</div>`;
   }
-  return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}"><div class="exhead"><button class="exname" data-hist="${esc(ex.name)}" aria-expanded="${ui.open.has(ex.name)}">${esc(ex.name)}</button><span class="rx">${rxLabel(ex)}${ui.edit ? `<button class="rm" data-remove="${esc(ex.name)}" aria-label="Remove ${esc(ex.name)}">Remove</button>` : ''}</span></div>${sub}${hintHTML}<div class="sets">${rows}</div>${hist}</section>`;
+  return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}"><div class="exhead"><button class="exname" data-hist="${esc(ex.name)}" aria-expanded="${ui.open.has(ex.name)}">${esc(ex.name)}</button><span class="rx">${esc(rxLabel(ex))}${ui.edit ? `<button class="rm" data-remove="${esc(ex.name)}" aria-label="Remove ${esc(ex.name)}">Remove</button>` : ''}</span></div>${sub}${hintHTML}<div class="sets">${rows}</div>${plates}${hist}</section>`;
 }
 
 function testsHTML() {
@@ -671,17 +755,29 @@ app.addEventListener('input', e => {
       markCard(d.k);
     }
     save();
+  } else if (d.plate) {
+    const box = t.closest('[data-plates]'), value = name => parseFloat(box.querySelector(`[data-plate="${name}"]`).value.replace(',', '.'));
+    const bar = value('bar');
+    if (d.plate === 'bar' && bar >= 0 && bar <= 100) localStorage.setItem('gym:bar', bar);
+    box.lastElementChild.innerHTML = plateTable(value('kg'), bar >= 0 && bar <= 100 ? bar : barWeight());
   } else if (d.note) { state.notes[d.note] = t.value; save(); }
   else if (d.test) { const [id, f] = d.test.split('.'); (state.tests[id] = state.tests[id] || {})[f] = t.value.trim(); save(); }
 });
 app.addEventListener('change', e => {
-  if (e.target.dataset.test) render();
+  if (e.target.dataset.test) setTimeout(() => { // after focus has moved on, so the next box keeps the keyboard
+    const at = document.activeElement.dataset.test;
+    render();
+    if (at) document.querySelector(`[data-test="${at}"]`).focus();
+  });
   if (e.target.id === 'restore-file' && e.target.files[0]) {
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const saved = JSON.parse(reader.result);
-        if (!saved || typeof saved !== 'object' || !('logs' in saved)) throw new Error('bad');
+        window.gymCheck(saved);
+        if (!('logs' in saved)) throw new Error('bad');
+        e.target.value = '';
+        if (!confirm(`This backup holds ${Object.keys(saved.logs).length} logged exercises, saved up to week ${saved.week || 1}.\nReplace your gym data with it?`)) return;
         applySaved(saved); save(); render(); setStatus('Backup restored');
       } catch (err) { setStatus('That file isn\u2019t a tracker backup'); }
     };
@@ -750,10 +846,15 @@ app.addEventListener('click', async e => {
   }
   else if (d.tick) {
     const s = ensureLog(d.k, +d.n)[+d.i]; s.d = !s.d;
+    // done before: ticking an empty box logs the grey figure in it
+    if (s.d) t.parentElement.querySelectorAll('input[data-prefill]').forEach(input => {
+      if (s[input.dataset.f] === '' && input.placeholder !== '') s[input.dataset.f] = input.value = input.placeholder;
+    });
     t.classList.toggle('on', s.d); t.setAttribute('aria-pressed', String(s.d));
     markCard(d.k); save(); s.d ? startRest() : stopRest();
   }
   else if (d.fill) { const kgs = String(d.kg).split(','); ensureLog(d.fill, +d.n).forEach((s, i) => { if (s.w === '') s.w = kgs[i] ?? kgs[kgs.length - 1]; }); save(); render(); }
+  else if (d.platesfor) { ui.plates.has(d.platesfor) ? ui.plates.delete(d.platesfor) : ui.plates.add(d.platesfor); render(); document.querySelector(`[data-platesfor="${CSS.escape(d.platesfor)}"]`).focus({ preventScroll: true }); }
   else if (d.hist) { ui.open.has(d.hist) ? ui.open.delete(d.hist) : ui.open.add(d.hist); render(); }
   else if (d.export) { ui.showExport = !ui.showExport; render(); }
   else if (d.copy) {
@@ -803,16 +904,37 @@ function restBar() {
     e.stopPropagation();
     if (+by === 0) return stopRest();
     localStorage.setItem('rest:secs', Math.max(15, restLength() + +by));
-    restEnd += +by * 1000; drawRest();
+    restEnd = Math.max(restEnd, Date.now()) + +by * 1000; runRest();
   });
   document.body.append(bar);
   return bar;
 }
+// keep the screen on while resting, where the browser can
+let wake = null, wantAwake = false;
+async function keepAwake(on) {
+  wantAwake = on;
+  if (!navigator.wakeLock) return;
+  try {
+    if (!on) { const held = wake; wake = null; if (held) await held.release(); return; }
+    if (wake && !wake.released) return;
+    const lock = await navigator.wakeLock.request('screen');
+    if (wantAwake && (!wake || wake.released)) wake = lock; else await lock.release();
+  } catch (e) { /* low battery or a hidden page: the timer still works */ }
+}
+// the lock is dropped when the app is backgrounded, and timers slow down there, so catch up on return
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !restEnd) return;
+  if (wantAwake) keepAwake(true);
+  drawRest();
+});
+function runRest() { clearInterval(restTick); restTick = setInterval(drawRest, 250); keepAwake(true); drawRest(); }
 function drawRest() {
   const left = Math.ceil((restEnd - Date.now()) / 1000), text = restBar().querySelector('span');
   if (left > 0) { text.textContent = 'Rest ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); return; }
+  if (text.textContent === 'Rest done') return;
   text.textContent = 'Rest done';
   clearInterval(restTick);
+  keepAwake(false);
   if (navigator.vibrate) navigator.vibrate(300);
   if (restSound) { const o = restSound.createOscillator(); o.connect(restSound.destination); o.frequency.value = 880; o.start(); o.stop(restSound.currentTime + 0.3); }
   setTimeout(() => { if (Date.now() >= restEnd) stopRest(); }, 5000);
@@ -821,9 +943,10 @@ function startRest() {
   try { restSound = restSound || new (window.AudioContext || window.webkitAudioContext)(); restSound.resume(); } catch (e) { restSound = null; }
   restEnd = Date.now() + restLength() * 1000;
   restBar().hidden = false;
-  clearInterval(restTick); restTick = setInterval(drawRest, 250); drawRest();
+  restBar().querySelector('span').textContent = '';
+  runRest();
 }
-function stopRest() { clearInterval(restTick); restEnd = 0; restBar().hidden = true; }
+function stopRest() { clearInterval(restTick); restEnd = 0; restBar().hidden = true; keepAwake(false); }
 
 // stepper: tap a set number to change its figures with - and +, no keyboard needed
 const STEPS = { kg: 2.5, cm: 2.5, reps: 1, sec: 5 };
@@ -866,7 +989,7 @@ function openStepper(d) {
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-adjust]');
   if (t) openStepper(t.dataset);
-  else if (e.target.closest('[data-day],[data-week],[data-tab]')) closeStepper();
+  else if (e.target.closest('[data-day],[data-week],[data-step],[data-tab]')) closeStepper();
 });
 
 // dashboard bridge: lets the dashboard read today's session and set the week
@@ -895,8 +1018,24 @@ window.gymProgress = () => {
     return { name, unit, points };
   }).filter(x => x.points.length);
 };
+// Throws if a saved state isn't shaped the way the tracker reads it. Every part is optional.
+window.gymCheck = s => {
+  const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const cell = v => v === undefined || typeof v === 'string' || typeof v === 'number';
+  const map = (v, ok) => v === undefined || (obj(v) && Object.values(v).every(ok));
+  const rows = (v, ok) => v === undefined || (Array.isArray(v) && v.every(x => obj(x) && ok(x)));
+  const range = x => Number.isFinite(x.from) && Number.isFinite(x.to), named = x => range(x) && typeof x.name === 'string';
+  if (!(obj(s)
+    && map(s.logs, log => Array.isArray(log) && log.every(x => x === null || (obj(x) && cell(x.w) && cell(x.r))))
+    && map(s.notes, v => typeof v === 'string')
+    && map(s.nightly, v => typeof v === 'boolean')
+    && map(s.tests, t => obj(t) && Object.values(t).every(cell))
+    && (s.week === undefined || (Number.isInteger(s.week) && s.week >= 1 && s.week <= 24))
+    && (s.custom === undefined || (obj(s.custom) && rows(s.custom.added, named) && rows(s.custom.removed, named)))
+    && rows(s.customNight, named))) throw new Error('the gym data in it is damaged');
+};
 window.gymFlush = () => { if (dirty || saveTimer) writeNow(); };
-window.gymOpen = (week, day) => { state.week = week; state.tab = day.toLowerCase(); render(); };
+window.gymOpen = (week, day) => { closeStepper(); state.week = week; state.tab = day.toLowerCase(); render(); };
 </script>
 </body>
 </html>
