@@ -92,6 +92,7 @@ function lookGym(l = look) {
   for (const [k, value] of Object.entries(theirs)) plain ? root.style.removeProperty(k) : root.style.setProperty(k, value);
   root.style.colorScheme = p.light ? 'light' : 'dark';
   root.style.fontSize = l.size === 'large' ? '112.5%' : '';
+  root.toggleAttribute('data-glass', l.cards !== 'solid');
 }
 document.addEventListener('load', e => { if (e.target.id === 'gym') lookGym(); }, true); // again after every reload
 lookApply();

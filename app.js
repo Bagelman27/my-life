@@ -453,7 +453,7 @@ function render() {
     const here = id === 'more' ? current === 'more' : id === tab;
     return `<button class="${cls}" data-tab="${id}" ${here ? 'aria-current="page"' : ''}>${ic(id)}${name}${id === 'school' && late ? `<b class="badge" aria-label="${late} overdue">${late}</b>` : ''}</button>`;
   }).join('');
-  if (tab === 'today') $('#title').innerHTML = `Today <span>${fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
+  if (tab === 'today') $('#title').innerHTML = `Today (test) <span>${fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
   else $('#title').textContent = tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];
   $('#gym').hidden = tab !== 'gym';
   $('#fab').hidden = tab === 'gym';
