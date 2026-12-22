@@ -92,13 +92,11 @@ main{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(64px,env(
 .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .rm{margin-left:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:4px 8px;font-size:.78rem;font-weight:600;cursor:pointer;vertical-align:middle}
 .editbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);border-radius:10px;padding:8px 10px;margin-bottom:12px;font-size:.88rem}
-.seg2{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg2 button{border:0;background:var(--surface);color:var(--ink);padding:7px 10px;font:inherit;font-size:.84rem;font-weight:600;cursor:pointer}
-.seg2 button.on{background:var(--ink);color:var(--bg)}
 .removed{margin:4px 0 10px}
 .rrow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .addform{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:12px;margin-top:6px}
 .addform .full{grid-column:1/-1}
+.addform [hidden]{display:none}
 .addform label{display:grid;gap:4px;font-size:.82rem;color:var(--muted)}
 .addtitle{grid-column:1/-1;margin:0;font-weight:700}
 select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px;width:100%}
@@ -122,14 +120,44 @@ button.n{min-height:44px;width:100%;padding:0;border:1px solid var(--line);borde
 .st-row span{flex:1;text-align:center;font-weight:700;font-size:1.2rem;font-variant-numeric:tabular-nums}
 #stepper button{min-width:64px;min-height:44px;border:0;border-radius:999px;background:var(--fill);color:var(--ink);font:inherit;cursor:pointer}
 #stepper .st-row button{font-size:1.4rem}
+/* edit workout screen */
+main.editing{padding-bottom:240px}
+.erows{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:10px}
+.erow{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.ehead{display:flex;align-items:center;gap:6px;padding:6px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.handle{flex:0 0 44px;height:44px;padding:0;border:0;background:none;color:var(--muted);font-size:1.4rem;cursor:grab;touch-action:none}
+.esum{flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;color:var(--ink);text-align:left;font:inherit;font-weight:700;overflow-wrap:anywhere;cursor:pointer}
+.esum small{display:block;color:var(--muted);font-weight:500;font-size:.86rem;font-variant-numeric:tabular-nums}
+.epanel{display:grid;gap:8px;padding:0 8px 10px}
+.est{display:grid;grid-template-columns:4.6rem 44px minmax(0,1fr) 44px;gap:6px;align-items:center;font-size:.9rem}
+.est output,.est input{text-align:center;font-weight:700}
+.est .btn,.eacts .btn{min-height:44px}
+.est .btn{padding:0;font-size:1.3rem}
+.eacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.err{grid-column:1/-1;margin:0;padding:6px 10px;border-radius:8px;background:var(--accent-soft);font-size:.86rem;font-weight:700}
+.dragging .erow{transition:transform .18s}
+.dragging .erow.drag{transition:none;z-index:10;scale:1.02;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.ebar{position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--surface);border-top:1px solid var(--line);padding:8px 14px max(8px,env(safe-area-inset-bottom))}
+.ebar>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:612px;margin:0 auto}
+.ebar p{grid-column:1/-1;margin:0;font-weight:700}
+.ebar .only{grid-column:1/-1;color:var(--muted);font-size:.84rem}
+.ebar .btn{min-height:48px;line-height:1.25}
+.ebar small{display:block;font-weight:500;opacity:.75}
+body:has(#rest:not([hidden])) .ebar{bottom:68px;padding-bottom:8px}
+.changes{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 12px;margin-top:10px;font-size:.9rem}
+.changes summary{min-height:44px;line-height:44px;font-weight:600;cursor:pointer}
+.changes .rrow{gap:8px}
+.changes .btn{min-height:44px}
+@media (prefers-reduced-motion:reduce){.dragging .erow{transition:none}.dragging .erow.drag{scale:none}}
 /* glass: the app's own background shows through the frame */
 html[data-glass],html[data-glass] body{background:transparent}
 html[data-glass] :is(input,textarea,select,.tk:not(.on)){background:color-mix(in srgb,var(--fill) 45%,transparent)}
-html[data-glass] :is(.ex,.tcard,.addform,.altbar:not(.on),.tab:not([aria-selected=true])){background:color-mix(in srgb,var(--surface) 56%,transparent);border-color:color-mix(in srgb,var(--ink) 11%,transparent);border-top-color:color-mix(in srgb,var(--ink) 24%,transparent)}
+html[data-glass] :is(.ex,.tcard,.addform,.erow,.changes,.altbar:not(.on),.tab:not([aria-selected=true])){background:color-mix(in srgb,var(--surface) 56%,transparent);border-color:color-mix(in srgb,var(--ink) 11%,transparent);border-top-color:color-mix(in srgb,var(--ink) 24%,transparent)}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
   html[data-glass],html[data-glass] body{background:var(--bg)}
-  html[data-glass] :is(.ex,.tcard,.addform,.altbar:not(.on),.tab:not([aria-selected=true])){background:var(--surface)}
+  html[data-glass] :is(.ex,.tcard,.addform,.erow,.changes,.altbar:not(.on),.tab:not([aria-selected=true])){background:var(--surface)}
 }
+html[data-glass] .dragging .erow.drag{background:var(--surface)}
 </style>
 </head>
 <body>
@@ -141,8 +169,8 @@ const PHASES = ['Volume', 'Specific strength', 'Absolute strength', 'Bar speed +
 const DAY = { mon: 'Mon', tue: 'Tue', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
 const phaseIdx = w => Math.floor((w - 1) / 4);
 
-let state = { week: 1, tab: null, logs: {}, notes: {}, nightly: {}, alt: false, customNight: [], custom: { added: [], removed: [] }, tests: { w0: {}, w12: {}, w24: {} } };
-let ui = { open: new Set(), plates: new Set(), showExport: false, resetArmed: false, status: '', edit: false, scope: 'phase' };
+let state = { week: 1, tab: null, logs: {}, notes: {}, nightly: {}, alt: false, customNight: [], custom: { added: [], removed: [], edits: [] }, tests: { w0: {}, w12: {}, w24: {} } };
+let ui = { open: new Set(), plates: new Set(), showExport: false, resetArmed: false, status: '', edit: false, draft: null, saved: null, changesOpen: false };
 
 function E(name, sets, reps, o = {}) {
   const unit = o.unit || 'kg';
@@ -247,6 +275,9 @@ function raw(w) {
   return b;
 }
 
+// deload weeks, and the taper on Tue and Thu, do half the sets
+const halved = (w, day) => DL.includes(w) || (w >= 23 && (day === 'tue' || day === 'thu'));
+
 function getSessionsBase(w) {
   if (DL.includes(w)) {
     const base = raw(w - 1);
@@ -274,33 +305,153 @@ function swapped(ex) {
     inc: unit === 'kg' ? (ex.inc ?? 2.5) : null };
 }
 
-// Your edits: added exercises and removals, each covering a range of weeks
+// Your edits. custom.edits holds one record per Save; custom.added and custom.removed are the older kind.
 const inRange = (r, w) => r.from <= w && w <= r.to;
-const phaseEnd = w => phaseIdx(w) * 4 + 4;
-const scopeEnd = w => ui.scope === 'week' ? w : phaseEnd(w);
+let knownMap = null;
+function knownEx() {
+  if (!knownMap) {
+    knownMap = new Map();
+    for (let w = 1; w <= 24; w++) Object.values(getSessionsBase(w)).forEach(s => s.list.forEach(x => knownMap.has(x.name) || knownMap.set(x.name, x)));
+  }
+  return knownMap;
+}
+// ramp reps (5-4-3-2-1) follow the number of sets
+const fit = (reps, n) => Array.isArray(reps) ? Array.from({ length: n }, (_, i) => reps[i] ?? reps[reps.length - 1]) : reps;
+const shownSets = (e, w, n) => !e.once && halved(w, e.day) ? Math.ceil(n / 2) : n;
+function addedEx(a, e, w) {
+  const k = knownEx().get(a.name), n = shownSets(e, w, a.sets);
+  return { ...E(a.name, n, fit(a.reps, n), { unit: a.unit, note: k && k.note, inc: a.unit === 'kg' ? (k && k.inc) || 2.5 : null }), id: '+' + a.name, custom: true,
+    ...(a.kg != null && { kg: a.kg, kgFrom: e.from }), ...(e.once && { once: true, only: true }) };
+}
+function applyEdit(s, e, w) {
+  if (e.off != null && w >= e.off) { // undone: keep what it brought in, so sets logged under it stay in history
+    for (const c of e.changes) if (c.as && (!c.only || w === e.from)) {
+      const src = s.list.find(x => x.id === c.id) || E(c.as, 2, '6–8');
+      s.gone.push({ ...src, name: c.as, unit: c.unit || src.unit, ...(e.once && { once: true }) });
+    }
+    for (const a of e.added) s.gone.push(addedEx(a, e, w));
+    return;
+  }
+  for (const c of e.changes) {
+    if (c.only && w !== e.from) continue;
+    const at = s.list.findIndex(x => x.id === c.id), ex = s.list[at];
+    if (!ex) continue;
+    if (c.gone) { s.gone.push(...s.list.splice(at, 1)); continue; }
+    if (ex.name !== c.was) continue;
+    if (c.as) {
+      if (s.list.some(x => x !== ex && slug(x.name) === slug(c.as))) continue;
+      const k = knownEx().get(c.as), unit = k ? k.unit : c.unit || ex.unit;
+      s.gone.push({ ...ex });
+      Object.assign(ex, { name: c.as, unit, note: k ? k.note : '', target: '', start: null, inc: unit === 'kg' ? (k ? k.inc : ex.inc ?? 2.5) : null });
+      delete ex.kg; delete ex.kgFrom;
+      if (e.once) ex.only = slug(c.as) !== slug(ex.id);
+    }
+    if (c.sets != null) ex.sets = c.only ? c.sets : shownSets(e, w, c.sets);
+    if (c.reps != null) ex.reps = c.reps;
+    if (c.sets != null || c.reps != null) ex.reps = fit(ex.reps, ex.sets);
+    if (c.kg === null) delete ex.kg;
+    else if (c.kg !== undefined) Object.assign(ex, { kg: c.kg, kgFrom: e.from, target: '' });
+    if ((e.once || c.only) && (c.sets != null || c.reps != null || c.kg !== undefined)) ex.once = true;
+  }
+  for (const a of e.added) if (!s.list.some(x => slug(x.name) === slug(a.name))) {
+    const ex = addedEx(a, e, w);
+    while (s.list.some(x => x.id === ex.id)) ex.id += '+';
+    s.list.push(ex);
+  }
+  if (e.order) {
+    const pos = x => e.order.indexOf(x.id), moved = s.list.filter(x => pos(x) >= 0).sort((a, b) => pos(a) - pos(b));
+    let i = 0;
+    s.list = s.list.map(x => pos(x) >= 0 ? moved[i++] : x);
+  }
+}
 function getSessions(w) {
   const ss = getSessionsBase(w), c = state.custom || { added: [], removed: [] };
+  for (const k in ss) { ss[k].list.forEach(x => { x.id = x.name; }); ss[k].gone = []; }
   for (const a of c.added) {
     if (!inRange(a, w) || !ss[a.day] || ss[a.day].list.some(x => x.name === a.name)) continue;
-    const halve = DL.includes(w) || (w >= 23 && (a.day === 'tue' || a.day === 'thu'));
-    ss[a.day].list.push({ ...E(a.name, halve ? Math.ceil(a.sets / 2) : a.sets, a.reps, { unit: a.unit }), custom: true });
+    ss[a.day].list.push({ ...E(a.name, halved(w, a.day) ? Math.ceil(a.sets / 2) : a.sets, a.reps, { unit: a.unit }), id: a.name, custom: true });
   }
   for (const r of c.removed) if (inRange(r, w) && ss[r.day]) ss[r.day].list = ss[r.day].list.filter(x => x.name !== r.name);
   if (state.alt) for (const k in ss) ss[k].list = ss[k].list.map(swapped);
+  for (const e of c.edits || []) if (inRange(e, w) && !(e.skip || []).includes(w) && ss[e.day]) applyEdit(ss[e.day], e, w);
   return ss;
 }
-function removedHere(w, day) {
-  return [...new Set((state.custom.removed || []).filter(r => r.day === day && inRange(r, w)).map(r => r.name))];
+
+// ---- Edit workout: changes are made to a draft, then saved as one record ----
+function makeDraft(w, day) {
+  const s = getSessions(w)[day];
+  const list = s.list.map(ex => {
+    const h = suggest(w, ex) || {}, sug = h.kg, { id, name, unit, sets, reps, inc, only } = ex;
+    // a set weight shows only until your logs take over from it
+    const kg = ex.kg != null && String(h.why).startsWith('The weight you set.') ? String(ex.kg) : '';
+    return { id, name, unit, sets, reps, kg, inc, sug, only, orig: { name, unit, sets, reps, kg, inc, sug } };
+  });
+  return { w, day, title: s.title, start: list.map(x => x.id), list, removed: [], seq: 0, open: null, ask: false, error: null, add: null, swap: null };
 }
-function cutRanges(list, match, w) {
-  const out = [];
-  for (const r of list) {
-    if (!match(r) || !inRange(r, w)) { out.push(r); continue; }
-    const end = scopeEnd(w);
-    if (w - 1 >= r.from) out.push({ ...r, to: w - 1 });
-    if (r.to >= end + 1) out.push({ ...r, from: end + 1 });
+const kgValue = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : Math.max(0, n); };
+// the record for this draft, or null if nothing really changed. once: this workout only
+function buildEdit(dr, once) {
+  const { w, day } = dr, full = n => !once && halved(w, day) ? n * 2 : n;
+  const changes = [], added = [];
+  for (const x of dr.list) {
+    const o = x.orig, kg = kgValue(x.kg);
+    if (!o) { added.push({ name: x.name, sets: full(x.sets), reps: x.reps, unit: x.unit, ...(x.unit === 'kg' && kg != null && { kg }) }); continue; }
+    const c = { id: x.id, was: o.name }, only = !once && x.only; // here this week only, so its changes are too
+    if (x.name !== o.name) Object.assign(c, { as: x.name, unit: x.unit });
+    if (x.sets !== o.sets) c.sets = only ? x.sets : full(x.sets);
+    if (String(x.reps) !== '' && String(fit(x.reps, x.sets)) !== String(fit(o.reps, x.sets))) c.reps = x.reps;
+    if (x.unit === 'kg' && kg !== (c.as ? null : kgValue(o.kg))) c.kg = kg;
+    if (Object.keys(c).length > 2) changes.push({ ...c, ...(only && { only }) });
   }
-  return out;
+  for (const x of dr.removed) changes.push({ id: x.id, was: x.orig.name, gone: true, ...(!once && x.only && { only: true }) });
+  const ids = dr.list.map(x => x.id);
+  const plain = [...dr.start.filter(id => ids.includes(id)), ...dr.list.filter(x => !x.orig).sort((a, b) => a.seq - b.seq).map(x => x.id)];
+  const moved = JSON.stringify(ids) !== JSON.stringify(plain);
+  if (!changes.length && !added.length && !moved) return null;
+  // every time: later weeks you've already logged on this day stay as they were
+  const skip = [];
+  if (!once) for (let x = w + 1; x <= 24; x++) if (Object.keys(state.logs).some(k => k.startsWith(`${x}|${day}|`) && filledSets(state.logs[k]).length)) skip.push(x);
+  return { id: Date.now(), day, from: w, to: once ? w : 24, skip, changes, added, ...(moved && { order: ids }), ...(once && { once: true }) };
+}
+// Self-check, run editCheck() in the console. Uses a throwaway state and saves nothing.
+function editCheck() {
+  const real = state;
+  try {
+    state = { ...real, alt: false, logs: {}, tests: { w0: {}, w12: {}, w24: {} }, custom: { added: [], removed: [], edits: [] } };
+    const list = w => getSessions(w).thu.list, at = (w, name = 'Lat pulldown') => list(w).find(x => x.name === name), names = w => list(w).map(x => x.name);
+    const edit = (w, once, fn) => { const dr = makeDraft(w, 'thu'); fn(dr.list, dr.list.find(x => x.name === 'Lat pulldown'), dr); const r = buildEdit(dr, once); r.id = state.custom.edits.length + 1; state.custom.edits.push(r); return r; };
+    const log = (w, name, kg) => { state.logs[`${w}|thu|${slug(name)}`] = [{ w: kg, r: '8', d: true }]; };
+    edit(2, true, (l, x) => { x.sets = 4; });
+    const oneOff = at(2).sets === 4 && at(1).sets === 2 && at(3).sets === 2;
+    edit(3, false, (l, x) => { x.sets = 5; });
+    const every = at(1).sets === 2 && at(2).sets === 4 && at(3).sets === 5 && at(5).sets === 5;
+    const deload = at(4).sets === 3;
+    log(5, 'Cable curls', '20'); log(6, 'Cable curls', '20');
+    const r = edit(5, false, l => { l.find(x => x.name === 'Cable curls').name = 'Preacher curls'; });
+    const skip = r.skip.join() === '6' && !!at(6, 'Cable curls') && !at(6, 'Preacher curls') && !!at(7, 'Preacher curls');
+    const history = entriesFor('Cable curls', 1, 24, 1).map(e => e.w).join() === '5,6';
+    log(3, 'Lat pulldown', '40');
+    const next = suggest(10, at(10)).kg;
+    edit(9, true, (l, x) => { x.kg = '99'; });
+    log(9, 'Lat pulldown', '99');
+    const weight = suggest(9, at(9)).kg === 99 && suggest(10, at(10)).kg === next;
+    const before = at(11).sets, u = edit(11, false, (l, x) => { x.sets = 3; });
+    const changed = at(11).sets === 3;
+    u.off = u.from;
+    const undo = changed && at(11).sets === before;
+    const was = names(11);
+    edit(11, true, l => { l.reverse(); });
+    const order = names(11).join() === was.reverse().join();
+    edit(13, false, (l, x) => { x.kg = '50'; });
+    const held = makeDraft(13, 'thu').list.find(x => x.name === 'Lat pulldown').kg === '50';
+    log(13, 'Lat pulldown', '50');
+    const later = makeDraft(14, 'thu');
+    const stale = held && later.list.find(x => x.name === 'Lat pulldown').kg === '' && !buildEdit(later, false) && !buildEdit(makeDraft(13, 'thu'), false);
+    edit(15, true, l => { l.find(x => x.name === 'Seated row (machine)').name = 'Chest row'; });
+    const o = edit(15, false, (l, x, dr) => { dr.removed.push(...l.splice(l.findIndex(y => y.name === 'Chest row'), 1)); });
+    const only = o.changes[0].only === true && !at(15, 'Chest row') && !!at(17, 'Seated row (machine)');
+    return oneOff && every && deload && skip && history && weight && undo && order && stale && only;
+  } finally { state = real; }
 }
 
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -330,7 +481,7 @@ function entriesFor(name, fromW, toW, step) {
   for (let w = fromW; step > 0 ? w <= toW : w >= toW; w += step) {
     const ss = getSessions(w);
     for (const k in ss) {
-      const ex = ss[k].list.find(x => x.name === name);
+      const is = x => x.name === name, ex = ss[k].list.find(is) || ss[k].gone.find(is);
       if (!ex) continue;
       const log = state.logs[`${w}|${k}|${slug(name)}`];
       if (filledSets(log).length) out.push({ w, k, ex, log });
@@ -348,7 +499,7 @@ const repBottom = (ex, i) => Array.isArray(ex.reps) ? repTop(ex, i) : (n => n ? 
 
 function lastEntry(w, name, skipDeload) {
   for (const nm of [name, ...(ALIAS[name] || [])]) {
-    const list = entriesFor(nm, w - 1, 1, -1).filter(e => !skipDeload || !DL.includes(e.w));
+    const list = entriesFor(nm, w - 1, 1, -1).filter(e => !e.ex.once && (!skipDeload || !DL.includes(e.w)));
     const hit = list.find(e => e.log.some(s => s && s.w !== '' && !isNaN(parseFloat(s.w))));
     if (hit) return hit;
   }
@@ -385,13 +536,15 @@ function pctRange(ex) {
 
 function suggest(w, ex) {
   if (ex.unit !== 'kg') {
-    const prev = entriesFor(ex.name, w - 1, 1, -1)[0];
+    const prev = entriesFor(ex.name, w - 1, 1, -1).find(e => !e.ex.once);
     return prev ? { last: `Week ${prev.w}: ${fmtLog(prev.log, ex.unit)}` } : null;
   }
   const st = stepOf(ex), power = /clean|snatch/i.test(ex.name);
   const prev = lastEntry(w, ex.name, false);
   const last = prev ? `Last: week ${prev.w}, ${fmtLog(prev.log, prev.ex.unit)}` : '';
   const out = (kg, why, per) => ({ kg, why: why + (power ? ' Stop the set if the bar slows.' : ''), per, last });
+
+  if (ex.kg != null && !entriesFor(ex.name, ex.kgFrom, w - 1, 1).some(e => !e.ex.once)) return out(ex.kg, 'The weight you set.');
 
   // Deload: same weight as the last full week, half the sets
   if (DL.includes(w)) {
@@ -406,7 +559,7 @@ function suggest(w, ex) {
 
   // Ramp sets (5-4-3-2-1)
   if (Array.isArray(ex.reps) && pr && orm) {
-    const per = ex.reps.map((_, i) => rnd(orm.kg * (pr[0] + (pr[1] - pr[0]) * i / (ex.reps.length - 1)) / 100, st));
+    const per = ex.reps.map((_, i) => rnd(orm.kg * (pr[0] + (pr[1] - pr[0]) * i / (ex.reps.length - 1 || 1)) / 100, st));
     return out(per[0], `Ramp ${pr[0]}% to ${pr[1]}% of ${ormTxt}.`, per);
   }
 
@@ -571,7 +724,7 @@ function exHTML(w, k, ex) {
   const log = state.logs[key] || [];
   const fields = FIELDS[ex.unit], cols = COLS[ex.unit], one = fields.length === 1;
   const h = suggest(w, ex);
-  const before = ex.unit === 'kg' ? lastEntry(w, ex.name, false) : entriesFor(ex.name, w - 1, 1, -1)[0];
+  const before = ex.unit === 'kg' ? lastEntry(w, ex.name, false) : entriesFor(ex.name, w - 1, 1, -1).find(e => !e.ex.once);
   const lastSets = before ? filledSets(before.log) : [];
   let complete = true;
   let rows = `<div class="row ${one ? 'one' : ''}"><span></span>${cols.map(c => `<span class="colh">${c}</span>`).join('')}<span></span></div>`;
@@ -600,7 +753,7 @@ function exHTML(w, k, ex) {
     const all = entriesFor(ex.name, 1, 24, 1);
     hist = `<div class="hist">${all.length ? all.map(e => `<div>Week ${e.w}: ${esc(fmtLog(e.log, ex.unit))}</div>`).join('') : '<div>No sets logged yet.</div>'}</div>`;
   }
-  return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}"><div class="exhead"><button class="exname" data-hist="${esc(ex.name)}" aria-expanded="${ui.open.has(ex.name)}">${esc(ex.name)}</button><span class="rx">${esc(rxLabel(ex))}${ui.edit ? `<button class="rm" data-remove="${esc(ex.name)}" aria-label="Remove ${esc(ex.name)}">Remove</button>` : ''}</span></div>${sub}${hintHTML}<div class="sets">${rows}</div>${plates}${hist}</section>`;
+  return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}"><div class="exhead"><button class="exname" data-hist="${esc(ex.name)}" aria-expanded="${ui.open.has(ex.name)}">${esc(ex.name)}</button><span class="rx">${esc(rxLabel(ex))}</span></div>${sub}${hintHTML}<div class="sets">${rows}</div>${plates}${hist}</section>`;
 }
 
 function testsHTML() {
@@ -621,7 +774,7 @@ function csv() {
   const keys = Object.keys(state.logs).sort((a, b) => parseInt(a) - parseInt(b));
   for (const key of keys) {
     const [w, k, sl] = key.split('|');
-    const ss = getSessions(+w); const ex = ss[k] && ss[k].list.find(x => slug(x.name) === sl);
+    const ss = getSessions(+w), is = x => slug(x.name) === sl; const ex = ss[k] && (ss[k].list.find(is) || ss[k].gone.find(is));
     if (!ex) continue;
     state.logs[key].forEach((s, i) => { if (s.w !== '' || s.r !== '') rows.push([w, DAY[k], ex.name, i + 1, s.w, ex.unit, s.r, s.d ? 'yes' : 'no']); });
   }
@@ -630,7 +783,253 @@ function csv() {
   return rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
 }
 
+// one line saying what a saved edit did
+function editText(e) {
+  const unit = n => (knownEx().get(n) || {}).unit === 's' ? 'seconds' : 'reps';
+  const half = !e.once && halved(e.from, e.day) && (DL.includes(e.from) ? 'deload' : 'taper');
+  const parts = e.changes.map(c => {
+    const week = c.only ? ` (week ${e.from} only)` : '';
+    if (c.gone) return `${c.was} removed${week}`;
+    const d = [c.sets != null && `${c.sets} sets${half && !c.only ? ` (${Math.ceil(c.sets / 2)} in ${half} weeks)` : ''}`, c.reps != null && `${Array.isArray(c.reps) ? c.reps.join('-') : c.reps} ${unit(c.was)}`,
+      c.kg !== undefined && (c.kg === null ? 'app suggests the weight' : `${c.kg} kg`)].filter(Boolean).join(', ');
+    return (c.as ? `${c.was} swapped for ${c.as}${d ? ` (${d})` : ''}` : `${c.was}: ${d}`) + week;
+  });
+  return [...parts, ...e.added.map(a => `${a.name} added`), ...(e.order ? ['order changed'] : [])].join('; ');
+}
+function changesHTML(w, day) {
+  const c = state.custom, rows = [], here = r => r.day === day && r.to >= w;
+  const when = r => r.from === r.to ? `week ${r.from}` : `weeks ${r.from}–${r.to}`;
+  (c.edits || []).forEach(e => { if (here(e) && e.off == null) rows.push(['e' + e.id, `${e.once ? `This workout only (week ${e.from})` : `Every time from week ${e.from}`}: ${editText(e)}`]); });
+  c.added.forEach((r, i) => { if (here(r)) rows.push(['a' + i, `${r.name} added, ${when(r)}`]); });
+  c.removed.forEach((r, i) => { if (here(r)) rows.push(['r' + i, `${r.name} removed, ${when(r)}`]); });
+  return rows.length ? `<details class="changes" id="changes" ${ui.changesOpen ? 'open' : ''}><summary>Your changes (${rows.length})</summary>${rows.map(([id, text]) => `<div class="rrow"><span>${esc(text)}</span><button class="btn small" data-undo="${id}">Undo</button></div>`).join('')}</details>` : '';
+}
+function undoChange(id) {
+  const c = state.custom, kind = id[0], w = state.week;
+  if (kind === 'e') { const e = c.edits.find(x => x.id === +id.slice(1)); e.off = Math.max(e.from, w); return; }
+  const list = kind === 'a' ? c.added : c.removed, i = +id.slice(1);
+  if (list[i].from >= w) list.splice(i, 1); else list[i].to = w - 1;
+}
+
+const summary = x => { const kg = x.unit === 'kg' ? kgValue(x.kg) ?? x.sug : null; return rxLabel(x) + (kg != null ? ` · ${kg} kg` : ''); };
+const errorHTML = at => ui.draft.error && ui.draft.error.at === at ? `<p class="err" role="alert">${esc(ui.draft.error.text)}</p>` : '';
+function rowHTML(x, i) {
+  const dr = ui.draft, open = dr.open === x.id;
+  const step = (f, label, mid) => `<div class="est"><span>${label}</span><button class="btn" data-act="bump" data-i="${i}" data-f="${f}" data-by="-1" aria-label="Less ${label.toLowerCase()}">&minus;</button>${mid}<button class="btn" data-act="bump" data-i="${i}" data-f="${f}" data-by="1" aria-label="More ${label.toLowerCase()}">+</button></div>`;
+  const act = (a, text, off) => `<button class="btn" data-act="${a}" data-i="${i}" ${off ? 'disabled' : ''}>${text}</button>`;
+  const reps = x.unit === 's' ? 'Seconds' : 'Reps';
+  const panel = !open ? '' : `<div class="epanel">
+    ${step('sets', 'Sets', `<output>${x.sets}</output>`)}
+    ${step('reps', reps, `<input data-ed="reps" data-i="${i}" value="${esc(Array.isArray(x.reps) ? x.reps.join('-') : x.reps)}" aria-label="${reps}" autocomplete="off">`)}
+    ${x.unit === 'kg' ? step('kg', 'Weight', `<input data-ed="kg" data-i="${i}" inputmode="decimal" value="${esc(x.kg)}" placeholder="${esc(x.sug ?? 'auto')}" aria-label="Weight in kg, blank to let the app suggest" autocomplete="off">`) : ''}
+    <div class="eacts">${act('swap', 'Swap')}${act('remove', 'Remove')}${act('up', 'Move up', i === 0)}${act('down', 'Move down', i === dr.list.length - 1)}</div>
+    ${dr.swap != null ? `<div class="eacts"><input data-ed="swap" list="known" value="${esc(dr.swap)}" placeholder="New exercise name" aria-label="New exercise name" autocomplete="off">${act('swapok', 'Swap')}${errorHTML('swap')}</div>` : ''}</div>`;
+  return `<div class="erow"><div class="ehead"><button class="handle" data-i="${i}" aria-label="Move ${esc(x.name)}">⠿</button><button class="esum" data-act="open" data-i="${i}" aria-expanded="${open}">${esc(x.name)}<small>${esc(summary(x))}</small></button></div>${panel}</div>`;
+}
+function editHTML() {
+  const dr = ui.draft, a = dr.add, day = DAY[dr.day];
+  const removed = dr.removed.length ? `<div class="removed">${dr.removed.map((x, i) => `<div class="rrow"><span>Removed: ${esc(x.name)}</span><button class="btn" data-act="putback" data-i="${i}">Put back</button></div>`).join('')}</div>` : '';
+  const field = (f, label, extra, full) => `<label ${full ? 'class="full"' : ''}>${label}<input data-new="${f}" value="${esc(a[f])}" autocomplete="off" ${extra}></label>`;
+  const add = !a ? '<button class="btn" data-act="add">Add exercise</button>' : `<div class="addform"><p class="addtitle">Add an exercise</p>
+      ${field('name', 'Name', 'list="known" placeholder="e.g. Incline dumbbell press"', true)}${errorHTML('add')}
+      ${field('sets', 'Sets', 'inputmode="numeric" placeholder="3"')}${field('reps', 'Reps', 'placeholder="6–8"')}
+      <label class="full">Log as<select data-new="unit">${[['kg', 'Weight (kg) and reps'], ['bw', 'Reps only'], ['s', 'Time (seconds)'], ['cm', 'Height (cm) and reps']].map(([v, t]) => `<option value="${v}" ${a.unit === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="full" id="new-kg" ${a.unit === 'kg' ? '' : 'hidden'}>Weight in kg (optional)<input data-new="kg" inputmode="decimal" value="${esc(a.kg)}" autocomplete="off"></label>
+      <button class="btn" data-act="addcancel">Close</button><button class="btn primary" data-act="addok">Add</button></div>`;
+  const rec = dr.ask && buildEdit(dr, false), stuck = rec ? rec.changes.filter(c => c.only) : [];
+  const lasting = rec && (stuck.length < rec.changes.length || rec.added.length || rec.order);
+  const bar = dr.ask ? `<p>Use these changes for</p>${stuck.map(c => `<span class="only">${esc(c.was)} is only in this workout, so its changes stay in week ${dr.w}.</span>`).join('')}<button class="btn primary" data-act="once" ${lasting ? '' : 'style="grid-column:1/-1"'}>Just this workout<small>Week ${dr.w}, ${day}</small></button>
+      ${lasting ? `<button class="btn primary" data-act="every">Every time<small>Every ${day} from week ${dr.w}</small></button>` : ''}<button class="btn" data-act="back" style="grid-column:1/-1">Back</button>`
+    : '<button class="btn" data-act="cancel">Cancel</button><button class="btn primary" data-act="save">Save</button>';
+  return `<h2 class="stitle cond">Edit ${esc(dr.title)}</h2><p class="intro">Week ${dr.w}, ${day}</p>
+    <div class="erows">${dr.list.map(rowHTML).join('') || '<p class="intro">No exercises yet.</p>'}</div>${removed}${add}
+    <datalist id="known">${[...knownEx().keys()].map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+    <div class="ebar"><div>${bar}</div></div>`;
+}
+function redraw(focus) {
+  render();
+  const el = focus && app.querySelector(focus);
+  if (el) el.focus({ preventScroll: true });
+}
+function moveRow(i, j) {
+  const list = ui.draft.list;
+  if (j >= 0 && j < list.length) list.splice(j, 0, ...list.splice(i, 1));
+}
+// blank and repeated names are refused; a removed or swapped-out name counts as taken
+function nameError(name, self) {
+  const dr = ui.draft, taken = x => x !== self && [x.name, x.orig && x.orig.name].some(n => n && slug(n) === slug(name));
+  if (!name) return 'Enter a name for the exercise';
+  if (dr.removed.some(taken)) return `${name} was removed: use Put back`;
+  return dr.list.some(taken) ? `${name} is already in this workout` : '';
+}
+const knownName = name => [...knownEx().keys()].find(n => n.toLowerCase() === name.toLowerCase()) || name;
+const freeId = name => { let id = '+' + name; while ([...ui.draft.list, ...ui.draft.removed].some(x => x.id === id)) id += '+'; return id; };
+function editClick(t) {
+  const dr = ui.draft, d = t.dataset, i = +d.i, x = dr.list[i], by = +d.by, a = d.act;
+  if (!a) return;
+  const same = `[data-act="${a}"]` + (d.i ? `[data-i="${d.i}"]` : '') + (d.f ? `[data-f="${d.f}"][data-by="${d.by}"]` : '');
+  dr.error = null;
+  if (a === 'open') { dr.open = dr.open === x.id ? null : x.id; dr.swap = null; }
+  else if (a === 'bump') {
+    if (d.f === 'sets') { x.sets = Math.min(10, Math.max(1, x.sets + by)); x.reps = fit(x.reps, x.sets); }
+    else if (d.f === 'kg') x.kg = String(Math.max(0, +((kgValue(x.kg) ?? x.sug ?? 0) + by * stepOf(x)).toFixed(2)));
+    else {
+      const up = n => Math.max(1, +n + by * (x.unit === 's' ? 5 : 1));
+      x.reps = Array.isArray(x.reps) ? x.reps.map(up) : /\d/.test(x.reps) ? x.reps.replace(/\d+/g, up) : String(up(0));
+    }
+  }
+  else if (a === 'up' || a === 'down') {
+    const j = a === 'up' ? i - 1 : i + 1;
+    moveRow(i, j);
+    return redraw(j === 0 || j === dr.list.length - 1 ? `.handle[data-i="${j}"]` : `[data-act="${a}"][data-i="${j}"]`);
+  }
+  else if (a === 'remove') { dr.list.splice(i, 1); if (x.orig) dr.removed.push({ ...x, at: i }); dr.open = dr.swap = null; }
+  else if (a === 'putback') { const [back] = dr.removed.splice(i, 1); dr.list.splice(back.at, 0, back); }
+  else if (a === 'swap') { dr.swap = dr.swap == null ? '' : null; return redraw(dr.swap == null ? same : '[data-ed="swap"]'); }
+  else if (a === 'swapok') {
+    const typed = dr.swap.trim(), error = nameError(typed, x);
+    if (error) { dr.error = { at: 'swap', text: error }; return redraw('[data-ed="swap"]'); }
+    const name = knownName(typed), k = knownEx().get(name), o = x.orig;
+    if (o && slug(name) === slug(o.name)) Object.assign(x, { name: o.name, unit: o.unit, inc: o.inc, kg: o.kg, sug: o.sug });
+    else if (name !== x.name) {
+      Object.assign(x, { name, unit: k ? k.unit : x.unit, inc: k ? k.inc : x.inc, kg: '' });
+      x.sug = (suggest(dr.w, { name, unit: x.unit, sets: x.sets, reps: x.reps, inc: x.inc, target: '' }) || {}).kg;
+      if (!o) x.id = freeId(name);
+    }
+    dr.open = x.id; dr.swap = null;
+    return redraw(`[data-act="swap"][data-i="${i}"]`);
+  }
+  else if (a === 'add') { dr.add = { name: '', sets: '', reps: '', unit: 'kg', kg: '' }; return redraw('[data-new="name"]'); }
+  else if (a === 'addcancel') dr.add = null;
+  else if (a === 'addok') {
+    const f = dr.add, typed = f.name.trim(), error = nameError(typed);
+    if (error) { dr.error = { at: 'add', text: error }; return redraw('[data-new="name"]'); }
+    const name = knownName(typed), k = knownEx().get(name), unit = f.unit, sets = Math.min(10, Math.max(1, parseInt(f.sets) || 3));
+    const reps = f.reps.trim().replace(/-/g, '–') || '6–8', inc = unit === 'kg' ? (k && k.inc) || 2.5 : null;
+    const sug = (suggest(dr.w, { name, unit, sets, reps, inc, target: '' }) || {}).kg;
+    dr.list.push({ id: freeId(name), name, unit, sets, reps, inc, sug, kg: unit === 'kg' ? f.kg.trim() : '', seq: dr.seq++ });
+    dr.add = null;
+  }
+  else if (a === 'cancel') { if (buildEdit(dr, true) && !confirm('Discard your changes?')) return; ui.draft = null; }
+  else if (a === 'save') { if (buildEdit(dr, true)) { dr.ask = true; return redraw('[data-act="once"]'); } ui.draft = null; }
+  else if (a === 'back') { dr.ask = false; return redraw('[data-act="save"]'); }
+  else if (a === 'once' || a === 'every') {
+    const rec = buildEdit(dr, a === 'once');
+    if (rec) {
+      (state.custom.edits = state.custom.edits || []).push(rec);
+      ui.saved = { id: rec.id, w: dr.w, day: dr.day, once: a === 'once' };
+      save();
+    }
+    ui.draft = null;
+    render(); window.scrollTo(0, 0); return;
+  }
+  redraw(same);
+}
+// typing only updates the draft and the row's summary, so the box keeps its focus
+function editInput(t) {
+  const dr = ui.draft, d = t.dataset;
+  if (dr.error) { dr.error = null; const msg = app.querySelector('.err'); if (msg) msg.remove(); }
+  if (d.new) { dr.add[d.new] = t.value; if (d.new === 'unit') document.getElementById('new-kg').hidden = t.value !== 'kg'; return; }
+  if (d.ed === 'swap') { dr.swap = t.value; return; }
+  const x = dr.list[+d.i], row = t.closest('.erow');
+  if (d.ed === 'kg') x.kg = t.value.trim();
+  else if (d.ed === 'reps') {
+    if (Array.isArray(x.reps)) {
+      const nums = (t.value.match(/\d+/g) || []).slice(0, 10).map(Number);
+      if (nums.length) { x.reps = nums; x.sets = nums.length; row.querySelector('output').textContent = x.sets; }
+    } else {
+      const at = t.selectionStart;
+      if (t.value.includes('-')) { t.value = t.value.replace(/-/g, '–'); t.setSelectionRange(at, at); }
+      x.reps = t.value.trim();
+    }
+  }
+  row.querySelector('small').textContent = summary(x);
+}
+
+// ---- Drag to reorder: the handle drags at once, holding a row drags after 300 ms ----
+let drag = null, noClick = false;
+function startDrag() {
+  const { el } = drag, grab = drag.y - el.getBoundingClientRect().top;
+  // only its own panel: closing one above would move the row out from under the finger
+  const panel = el.querySelector('.epanel');
+  if (panel) { ui.draft.open = ui.draft.swap = null; panel.remove(); el.querySelector('.esum').setAttribute('aria-expanded', 'false'); }
+  try { el.setPointerCapture(drag.id); } catch (e) {}
+  const rows = [...el.parentElement.querySelectorAll('.erow')], from = rows.indexOf(el);
+  const tops = rows.map(r => r.getBoundingClientRect().top + window.scrollY);
+  Object.assign(drag, { on: true, rows, from, to: from, tops, mids: rows.map((r, i) => tops[i] + r.offsetHeight / 2),
+    step: el.offsetHeight + 8, grab: Math.max(0, Math.min(grab, el.offsetHeight - 4)) });
+  el.parentElement.classList.add('dragging'); el.classList.add('drag');
+  moveDrag();
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+function moveDrag() {
+  const { el, rows, tops, mids, from, step } = drag;
+  const bottom = i => 2 * mids[i] - tops[i];
+  const dy = Math.max(tops[0] - tops[from] - step / 2, Math.min(bottom(tops.length - 1) - bottom(from) + step / 2, drag.y + window.scrollY - drag.grab - tops[from]));
+  const to = drag.to = mids.filter((m, i) => i !== from && m < mids[from] + dy).length;
+  rows.forEach((r, i) => { if (r !== el) r.style.transform = i > from && i <= to ? `translateY(${-step}px)` : i < from && i >= to ? `translateY(${step}px)` : ''; });
+  el.style.transform = `translateY(${dy}px)`;
+}
+function autoScroll() {
+  const bar = app.querySelector('.ebar'), bottom = bar ? bar.getBoundingClientRect().top : window.innerHeight;
+  const by = !drag.moved ? 0 : drag.y < 60 ? -8 : drag.y > bottom - 60 ? 8 : 0;
+  if (by) { window.scrollBy(0, by); moveDrag(); }
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+function endDrag(drop) {
+  const d = drag;
+  if (!d) return;
+  drag = null;
+  clearTimeout(d.timer);
+  if (!d.on) return;
+  cancelAnimationFrame(d.raf);
+  d.rows.forEach(r => { r.style.transform = ''; });
+  d.el.parentElement.classList.remove('dragging'); d.el.classList.remove('drag');
+  if (!drop) return;
+  // the click that follows a drag must not open the row
+  noClick = true; setTimeout(() => { noClick = false; }, 350);
+  moveRow(d.from, d.to); render();
+}
+document.addEventListener('pointerdown', e => {
+  noClick = false;
+  const head = e.target.closest('.ehead');
+  if (!head || !ui.draft || drag || !e.isPrimary || e.button) return;
+  drag = { id: e.pointerId, el: head.parentElement, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+  if (e.target.closest('.handle')) startDrag(); else drag.timer = setTimeout(startDrag, 300);
+});
+document.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) > 8) { if (!drag.on) return endDrag(false); drag.moved = true; }
+  if (drag.on) moveDrag();
+});
+document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) endDrag(true); });
+document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(false); });
+// iOS Safari would scroll the page under a dragged row without this
+document.addEventListener('touchmove', e => { if (drag && drag.on) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (e.target.closest('.ehead')) e.preventDefault(); });
+document.addEventListener('click', e => { if (noClick) { noClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('keydown', e => {
+  if (!ui.draft) return;
+  const t = e.target, by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (by && t.classList.contains('handle')) {
+    e.preventDefault();
+    const j = Math.max(0, Math.min(ui.draft.list.length - 1, +t.dataset.i + by));
+    moveRow(+t.dataset.i, j); redraw(`.handle[data-i="${j}"]`);
+  } else if (e.key === 'Enter' && (t.dataset.ed === 'swap' || t.dataset.new === 'name')) {
+    e.preventDefault();
+    app.querySelector(`[data-act="${t.dataset.ed ? 'swapok' : 'addok'}"]`).click();
+  }
+});
+
 function render() {
+  endDrag(false);
+  const main = document.getElementById('app');
+  main.classList.toggle('editing', !!ui.draft);
+  if (ui.draft) { main.innerHTML = editHTML(); return; }
+  const details = document.getElementById('changes');
+  if (details) ui.changesOpen = details.open;
+  if (ui.saved && (ui.saved.w !== state.week || ui.saved.day !== state.tab)) ui.saved = null;
   const w = state.week, p = phaseIdx(w), ss = getSessions(w);
   if (state.tab !== 'tests' && state.tab !== 'nightly' && !ss[state.tab]) state.tab = Object.keys(ss)[0];
   const chip = DL.includes(w) ? 'Deload week' : w <= 4 ? 'Preseason' : w >= 23 ? 'Taper' : '';
@@ -645,18 +1044,9 @@ function render() {
   else if (state.tab === 'nightly') body = nightlyHTML(w);
   else {
     const s = ss[state.tab], nk = `${w}|${state.tab}`;
-    const removed = removedHere(w, state.tab);
-    const editTop = ui.edit ? `<div class="editbar"><span>Changes apply to</span><div class="seg2" role="group">
-        <button class="${ui.scope === 'phase' ? 'on' : ''}" data-scope="phase" aria-pressed="${ui.scope === 'phase'}">Rest of phase ${phaseIdx(w) + 1}</button>
-        <button class="${ui.scope === 'week' ? 'on' : ''}" data-scope="week" aria-pressed="${ui.scope === 'week'}">Week ${w} only</button></div></div>` : '';
-    const editBottom = ui.edit ? `${removed.length ? `<div class="removed"><p class="sub">Removed from this session</p>${removed.map(n => `<div class="rrow"><span>${esc(n)}</span><button class="btn small" data-restore="${esc(n)}">Restore</button></div>`).join('')}</div>` : ''}
-      <div class="addform"><p class="addtitle">Add an exercise</p>
-        <label class="full">Name<input id="add-name" type="text" autocomplete="off" placeholder="e.g. Incline dumbbell press"></label>
-        <label>Sets<input id="add-sets" inputmode="numeric" placeholder="3"></label>
-        <label>Reps<input id="add-reps" type="text" placeholder="6–8"></label>
-        <label class="full">Log as<select id="add-unit"><option value="kg">Weight (kg) and reps</option><option value="bw">Reps only</option><option value="s">Time (seconds)</option><option value="cm">Height (cm) and reps</option></select></label>
-        <button class="btn full primary" data-add="1">Add exercise</button></div>` : '';
-    body = `<div class="shead"><h2 class="stitle cond">${esc(s.title)}</h2><button class="btn small" data-edit="1" aria-pressed="${ui.edit}">${ui.edit ? 'Done' : 'Edit session'}</button></div>${s.intro ? `<p class="intro">${esc(s.intro)}</p>` : ''}${editTop}${s.list.length ? s.list.map(ex => exHTML(w, state.tab, ex)).join('') : '<p class="intro">No exercises in this session. Tap Edit session to add some.</p>'}${editBottom}
+    const sv = ui.saved;
+    const saved = sv ? `<div class="editbar" role="status"><span>${sv.once ? 'Changed this workout only' : `Changed every ${DAY[sv.day]} from week ${sv.w}`}</span><button class="btn small" data-savedundo="1">Undo</button></div>` : '';
+    body = `${saved}<div class="shead"><h2 class="stitle cond">${esc(s.title)}</h2><button class="btn small" data-workout="1">Edit workout</button></div>${s.intro ? `<p class="intro">${esc(s.intro)}</p>` : ''}${s.list.length ? s.list.map(ex => exHTML(w, state.tab, ex)).join('') : '<p class="intro">No exercises in this session. Tap Edit workout to add some.</p>'}${changesHTML(w, state.tab)}
       <div class="notes"><label for="note">Session notes</label><textarea id="note" data-note="${nk}" placeholder="How did it feel? Anything to change next week?">${esc(state.notes[nk])}</textarea></div>`;
   }
   document.getElementById('app').innerHTML = `
@@ -753,6 +1143,7 @@ function markCard(key) {
 const app = document.getElementById('app');
 app.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
+  if (ui.draft) return editInput(t);
   if (d.f) {
     const log = ensureLog(d.k, +d.n), s = log[+d.i];
     s[d.f] = t.value.trim();
@@ -796,6 +1187,7 @@ app.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (!d.reset && ui.resetArmed) { ui.resetArmed = false; }
+  if (ui.draft) return editClick(t);
   if (d.week) { state.week = +d.week; save(); render(); }
   else if (d.step) { state.week = Math.min(24, Math.max(1, state.week + +d.step)); save(); render(); }
   else if (d.tab) { state.tab = d.tab; save(); render(); }
@@ -811,27 +1203,13 @@ app.addEventListener('click', async e => {
   }
   else if (d.alt) { state.alt = !state.alt; setStatus(PRIVATE.title + (state.alt ? ' on' : ' off')); save(); render(); }
   else if (d.edit) { ui.edit = !ui.edit; render(); }
-  else if (d.scope) { ui.scope = d.scope; render(); }
-  else if (d.remove) {
-    const w = state.week;
-    state.custom.removed.push({ day: state.tab, name: d.remove, from: w, to: scopeEnd(w) });
-    setStatus(`Removed ${d.remove}`); save(); render();
+  else if (d.workout) { closeStepper(); ui.saved = null; ui.draft = makeDraft(state.week, state.tab); render(); window.scrollTo(0, 0); }
+  else if (d.savedundo) {
+    const rec = state.custom.edits.find(x => x.id === ui.saved.id);
+    if (rec) rec.off = rec.from;
+    ui.saved = null; save(); render();
   }
-  else if (d.restore) {
-    state.custom.removed = cutRanges(state.custom.removed, r => r.day === state.tab && r.name === d.restore, state.week);
-    save(); render();
-  }
-  else if (d.add) {
-    const w = state.week, name = document.getElementById('add-name').value.trim();
-    if (!name) { setStatus('Enter a name for the exercise'); document.getElementById('add-name').focus(); return; }
-    if (getSessions(w)[state.tab].list.some(x => x.name.toLowerCase() === name.toLowerCase())) { setStatus(`${name} is already in this session`); return; }
-    const sets = Math.min(10, Math.max(1, parseInt(document.getElementById('add-sets').value) || 3));
-    const reps = document.getElementById('add-reps').value.trim().replace(/-/g, '–') || '6–8';
-    const unit = document.getElementById('add-unit').value;
-    state.custom.removed = cutRanges(state.custom.removed, r => r.day === state.tab && r.name === name, w);
-    state.custom.added.push({ day: state.tab, name, sets, reps, unit, from: w, to: scopeEnd(w) });
-    setStatus(`Added ${name}`); save(); render();
-  }
+  else if (d.undo) { undoChange(d.undo); ui.changesOpen = true; save(); render(); }
   else if (d.nadd) {
     const name = document.getElementById('nadd-name').value.trim();
     if (!name) { setStatus('Enter a name for the exercise'); document.getElementById('nadd-name').focus(); return; }
@@ -873,7 +1251,7 @@ app.addEventListener('click', async e => {
     if (!ui.resetArmed) { ui.resetArmed = true; render(); setTimeout(() => { if (ui.resetArmed) { ui.resetArmed = false; render(); } }, 4000); }
     else {
       ui.resetArmed = false;
-      state = { week: 1, tab: null, logs: {}, notes: {}, nightly: {}, alt: false, customNight: [], custom: { added: [], removed: [] }, tests: { w0: {}, w12: {}, w24: {} } };
+      state = { week: 1, tab: null, logs: {}, notes: {}, nightly: {}, alt: false, customNight: [], custom: { added: [], removed: [], edits: [] }, tests: { w0: {}, w12: {}, w24: {} } };
       await store.del(KEY);
       setStatus('All data erased'); render();
     }
@@ -882,7 +1260,7 @@ app.addEventListener('click', async e => {
 });
 
 function applySaved(saved) {
-  state = { ...state, ...saved, custom: { added: [], removed: [], ...(saved.custom || {}) }, tests: { w0: {}, w12: {}, w24: {}, ...(saved.tests || {}) } };
+  state = { ...state, ...saved, custom: { added: [], removed: [], edits: [], ...(saved.custom || {}) }, tests: { w0: {}, w12: {}, w24: {}, ...(saved.tests || {}) } };
 }
 
 (async () => {
@@ -890,7 +1268,7 @@ function applySaved(saved) {
     const raw = await store.get(KEY);
     if (raw) {
       const saved = JSON.parse(raw);
-      state = { ...state, ...saved, custom: { added: [], removed: [], ...(saved.custom || {}) }, tests: { w0: {}, w12: {}, w24: {}, ...(saved.tests || {}) } };
+      state = { ...state, ...saved, custom: { added: [], removed: [], edits: [], ...(saved.custom || {}) }, tests: { w0: {}, w12: {}, w24: {}, ...(saved.tests || {}) } };
       state.custom.removed = state.custom.removed.map(r => ({ ...r, to: Math.min(r.to, phaseIdx(r.from) * 4 + 4) }));
     }
   } catch (e) { /* nothing saved yet */ }
@@ -1019,7 +1397,7 @@ window.gymToggleNight = (week, day, id) => {
 // heaviest (or longest, highest) set of each exercise, week by week
 window.gymProgress = () => {
   const names = new Set();
-  for (let w = 1; w <= 24; w++) Object.values(getSessions(w)).forEach(s => s.list.forEach(x => names.add(x.name)));
+  for (let w = 1; w <= 24; w++) Object.values(getSessions(w)).forEach(s => [...s.list, ...s.gone].forEach(x => names.add(x.name)));
   return [...names].map(name => {
     const found = entriesFor(name, 1, 24, 1), unit = (found[0] && found[0].ex.unit) || 'kg';
     const points = found.map(e => ({ week: e.w, day: e.k, top: Math.max(...e.log.map(s => parseFloat(s && (unit === 'bw' ? s.r : s.w))).filter(n => !isNaN(n))) })).filter(p => isFinite(p.top));
@@ -1033,17 +1411,23 @@ window.gymCheck = s => {
   const map = (v, ok) => v === undefined || (obj(v) && Object.values(v).every(ok));
   const rows = (v, ok) => v === undefined || (Array.isArray(v) && v.every(x => obj(x) && ok(x)));
   const range = x => Number.isFinite(x.from) && Number.isFinite(x.to), named = x => range(x) && typeof x.name === 'string';
+  const edit = e => range(e) && typeof e.day === 'string' && Array.isArray(e.changes) && rows(e.changes, c => typeof c.id === 'string')
+    && Array.isArray(e.added) && rows(e.added, a => typeof a.name === 'string')
+    && (e.skip === undefined || Array.isArray(e.skip)) && (e.order === undefined || Array.isArray(e.order));
   if (!(obj(s)
     && map(s.logs, log => Array.isArray(log) && log.every(x => x === null || (obj(x) && cell(x.w) && cell(x.r))))
     && map(s.notes, v => typeof v === 'string')
     && map(s.nightly, v => typeof v === 'boolean')
     && map(s.tests, t => obj(t) && Object.values(t).every(cell))
     && (s.week === undefined || (Number.isInteger(s.week) && s.week >= 1 && s.week <= 24))
-    && (s.custom === undefined || (obj(s.custom) && rows(s.custom.added, named) && rows(s.custom.removed, named)))
+    && (s.custom === undefined || (obj(s.custom) && rows(s.custom.added, named) && rows(s.custom.removed, named) && rows(s.custom.edits, edit)))
     && rows(s.customNight, named))) throw new Error('the gym data in it is damaged');
 };
 window.gymFlush = () => { if (dirty || saveTimer) writeNow(); };
-window.gymOpen = (week, day) => { closeStepper(); state.week = week; state.tab = day.toLowerCase(); render(); };
+window.gymOpen = (week, day) => {
+  if (ui.draft && buildEdit(ui.draft, true)) return; // don't throw away unsaved changes
+  ui.draft = null; closeStepper(); state.week = week; state.tab = day.toLowerCase(); render();
+};
 </script>
 </body>
 </html>
