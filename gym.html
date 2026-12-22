@@ -40,6 +40,15 @@ h1{font-size:1.05rem;margin:0;font-weight:700;color:var(--muted)}
 .ex{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
 .ex.complete{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
 .exhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+/* session card header: slide handle, name over sets and reps, options */
+.xhead{display:flex;align-items:center;gap:6px;margin:-6px -6px 0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.xtitle{flex:1;min-width:0;overflow-wrap:anywhere}
+.xtitle .exname{display:block;width:100%;min-height:28px}
+.xtitle .rx{display:block}
+.more{flex:0 0 44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);font-size:1.4rem;cursor:pointer}
+.xmenu{display:grid;gap:6px;margin-top:8px}
+.xmenu .btn{min-height:44px}
+.collapsed .ex>:not(.xhead){display:none}
 .exname{background:none;border:0;padding:0;color:var(--ink);text-align:left;font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer;text-decoration:underline dotted var(--line);text-underline-offset:4px}
 .rx{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.1rem;white-space:nowrap}
 .sub{color:var(--muted);font-size:.86rem;margin:2px 0 0}
@@ -87,7 +96,7 @@ main{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(64px,env(
 .switch span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s}
 .switch[aria-checked=true]{background:var(--ink);border-color:var(--ink)}
 .switch[aria-checked=true] span{transform:translateX(22px);background:var(--accent)}
-.shead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .btn.small{min-height:36px;padding:0 12px;font-size:.88rem}
 .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .rm{margin-left:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:4px 8px;font-size:.78rem;font-weight:600;cursor:pointer;vertical-align:middle}
@@ -135,8 +144,8 @@ main.editing{padding-bottom:240px}
 .est .btn{padding:0;font-size:1.3rem}
 .eacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .err{grid-column:1/-1;margin:0;padding:6px 10px;border-radius:8px;background:var(--accent-soft);font-size:.86rem;font-weight:700}
-.dragging .erow{transition:transform .18s}
-.dragging .erow.drag{transition:none;z-index:10;scale:1.02;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.dragging :is(.erow,.ex){position:relative;transition:transform .18s}
+.dragging :is(.erow,.ex).drag{transition:none;z-index:10;scale:1.02;box-shadow:0 8px 24px rgba(0,0,0,.6)}
 .ebar{position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--surface);border-top:1px solid var(--line);padding:8px 14px max(8px,env(safe-area-inset-bottom))}
 .ebar>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:612px;margin:0 auto}
 .ebar p{grid-column:1/-1;margin:0;font-weight:700}
@@ -148,7 +157,7 @@ body:has(#rest:not([hidden])) .ebar{bottom:68px;padding-bottom:8px}
 .changes summary{min-height:44px;line-height:44px;font-weight:600;cursor:pointer}
 .changes .rrow{gap:8px}
 .changes .btn{min-height:44px}
-@media (prefers-reduced-motion:reduce){.dragging .erow{transition:none}.dragging .erow.drag{scale:none}}
+@media (prefers-reduced-motion:reduce){.dragging :is(.erow,.ex){transition:none}.dragging :is(.erow,.ex).drag{scale:none}}
 /* glass: the app's own background shows through the frame */
 html[data-glass],html[data-glass] body{background:transparent}
 html[data-glass] :is(input,textarea,select,.tk:not(.on)){background:color-mix(in srgb,var(--fill) 45%,transparent)}
@@ -157,7 +166,7 @@ html[data-glass] :is(.ex,.tcard,.addform,.erow,.changes,.altbar:not(.on),.tab:no
   html[data-glass],html[data-glass] body{background:var(--bg)}
   html[data-glass] :is(.ex,.tcard,.addform,.erow,.changes,.altbar:not(.on),.tab:not([aria-selected=true])){background:var(--surface)}
 }
-html[data-glass] .dragging .erow.drag{background:var(--surface)}
+html[data-glass] .dragging :is(.erow,.ex).drag{background:var(--surface)}
 </style>
 </head>
 <body>
@@ -170,7 +179,7 @@ const DAY = { mon: 'Mon', tue: 'Tue', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
 const phaseIdx = w => Math.floor((w - 1) / 4);
 
 let state = { week: 1, tab: null, logs: {}, notes: {}, nightly: {}, alt: false, customNight: [], custom: { added: [], removed: [], edits: [] }, tests: { w0: {}, w12: {}, w24: {} } };
-let ui = { open: new Set(), plates: new Set(), showExport: false, resetArmed: false, status: '', edit: false, draft: null, saved: null, changesOpen: false };
+let ui = { open: new Set(), plates: new Set(), showExport: false, resetArmed: false, status: '', edit: false, draft: null, saved: null, changesOpen: false, menu: null };
 
 function E(name, sets, reps, o = {}) {
   const unit = o.unit || 'kg';
@@ -753,7 +762,9 @@ function exHTML(w, k, ex) {
     const all = entriesFor(ex.name, 1, 24, 1);
     hist = `<div class="hist">${all.length ? all.map(e => `<div>Week ${e.w}: ${esc(fmtLog(e.log, ex.unit))}</div>`).join('') : '<div>No sets logged yet.</div>'}</div>`;
   }
-  return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}"><div class="exhead"><button class="exname" data-hist="${esc(ex.name)}" aria-expanded="${ui.open.has(ex.name)}">${esc(ex.name)}</button><span class="rx">${esc(rxLabel(ex))}</span></div>${sub}${hintHTML}<div class="sets">${rows}</div>${plates}${hist}</section>`;
+  const menu = ui.menu !== key ? '' : `<div class="xmenu">${[['reorder', 'Reorder exercises'], ['swap', 'Swap exercise'], ['change', 'Change sets, reps or weight'], ['remove', 'Remove exercise']].map(([v, t]) => `<button class="btn" data-do="${v}">${t}</button>`).join('')}</div>`;
+  const head = `<div class="xhead"><button class="handle" aria-label="Move ${esc(ex.name)}">⠿</button><div class="xtitle"><button class="exname" data-hist="${esc(ex.name)}" aria-expanded="${ui.open.has(ex.name)}">${esc(ex.name)}</button><span class="rx">${esc(rxLabel(ex))}</span></div><button class="more" data-menu="${key}" aria-label="Options for ${esc(ex.name)}" aria-expanded="${ui.menu === key}">⋯</button></div>`;
+  return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}" data-id="${esc(ex.id)}">${head}${menu}${sub}${hintHTML}<div class="sets">${rows}</div>${plates}${hist}</section>`;
 }
 
 function testsHTML() {
@@ -841,7 +852,7 @@ function editHTML() {
   const bar = dr.ask ? `<p>Use these changes for</p>${stuck.map(c => `<span class="only">${esc(c.was)} is only in this workout, so its changes stay in week ${dr.w}.</span>`).join('')}<button class="btn primary" data-act="once" ${lasting ? '' : 'style="grid-column:1/-1"'}>Just this workout<small>Week ${dr.w}, ${day}</small></button>
       ${lasting ? `<button class="btn primary" data-act="every">Every time<small>Every ${day} from week ${dr.w}</small></button>` : ''}<button class="btn" data-act="back" style="grid-column:1/-1">Back</button>`
     : '<button class="btn" data-act="cancel">Cancel</button><button class="btn primary" data-act="save">Save</button>';
-  return `<h2 class="stitle cond">Edit ${esc(dr.title)}</h2><p class="intro">Week ${dr.w}, ${day}</p>
+  return `<h2 class="stitle cond">Edit ${esc(dr.title)}</h2><p class="intro">Week ${dr.w}, ${day}. Slide the dots to reorder, tap an exercise to change it.</p>
     <div class="erows">${dr.list.map(rowHTML).join('') || '<p class="intro">No exercises yet.</p>'}</div>${removed}${add}
     <datalist id="known">${[...knownEx().keys()].map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
     <div class="ebar"><div>${bar}</div></div>`;
@@ -854,6 +865,26 @@ function redraw(focus) {
 function moveRow(i, j) {
   const list = ui.draft.list;
   if (j >= 0 && j < list.length) list.splice(j, 0, ...list.splice(i, 1));
+}
+function removeRow(i) {
+  const dr = ui.draft, [x] = dr.list.splice(i, 1);
+  if (x.orig) dr.removed.push({ ...x, at: i });
+  dr.open = dr.swap = null;
+}
+// from the workout screen: open the draft already pointed at one exercise
+function openEdit(id, what, to) {
+  closeStepper(); ui.saved = ui.menu = null;
+  const dr = ui.draft = makeDraft(state.week, state.tab);
+  let i = dr.list.findIndex(x => x.id === id);
+  if (what === 'drop') { moveRow(i, to); i = to; }
+  if (what === 'swap' || what === 'change') dr.open = id;
+  if (what === 'swap') dr.swap = '';
+  if (what === 'remove') removeRow(i);
+  render(); window.scrollTo(0, 0);
+  const el = app.querySelector({ remove: '[data-act="putback"]', swap: '[data-ed="swap"]', change: `[data-act="open"][data-i="${i}"]` }[what] || `.handle[data-i="${i}"]`);
+  if (!el) return;
+  if (what !== 'drop') el.focus({ preventScroll: true });
+  el.closest('.erow, .rrow').scrollIntoView({ block: 'center' });
 }
 // blank and repeated names are refused; a removed or swapped-out name counts as taken
 function nameError(name, self) {
@@ -883,7 +914,7 @@ function editClick(t) {
     moveRow(i, j);
     return redraw(j === 0 || j === dr.list.length - 1 ? `.handle[data-i="${j}"]` : `[data-act="${a}"][data-i="${j}"]`);
   }
-  else if (a === 'remove') { dr.list.splice(i, 1); if (x.orig) dr.removed.push({ ...x, at: i }); dr.open = dr.swap = null; }
+  else if (a === 'remove') removeRow(i);
   else if (a === 'putback') { const [back] = dr.removed.splice(i, 1); dr.list.splice(back.at, 0, back); }
   else if (a === 'swap') { dr.swap = dr.swap == null ? '' : null; return redraw(dr.swap == null ? same : '[data-ed="swap"]'); }
   else if (a === 'swapok') {
@@ -947,17 +978,33 @@ function editInput(t) {
 }
 
 // ---- Drag to reorder: the handle drags at once, holding a row drags after 300 ms ----
+// It moves edit rows (.erow) and, on the workout screen, the exercise cards (.ex).
 let drag = null, noClick = false;
+// Cards shrink to their headers in place (replacing the touched element would make iOS drop the touch).
+// The held card stays under the finger; endDrag clears the temporary styles.
+function collapse(el) {
+  closeStepper();
+  if (document.activeElement.matches('input, textarea')) document.activeElement.blur();
+  const list = el.parentElement, top = el.getBoundingClientRect().top, off = () => el.getBoundingClientRect().top - top;
+  drag.scroll = window.scrollY;
+  app.style.minHeight = app.offsetHeight + 'px';
+  list.classList.add('collapsed');
+  window.scrollBy(0, off());
+  if (off() < 0) list.style.paddingTop = -off() + 'px'; // what scrolling could not make up
+  app.style.minHeight = window.scrollY + window.innerHeight + 'px';
+}
 function startDrag() {
-  const { el } = drag, grab = drag.y - el.getBoundingClientRect().top;
+  const { el } = drag, card = el.classList.contains('ex');
+  if (card) collapse(el);
+  const grab = drag.y - el.getBoundingClientRect().top;
   // only its own panel: closing one above would move the row out from under the finger
   const panel = el.querySelector('.epanel');
   if (panel) { ui.draft.open = ui.draft.swap = null; panel.remove(); el.querySelector('.esum').setAttribute('aria-expanded', 'false'); }
   try { el.setPointerCapture(drag.id); } catch (e) {}
-  const rows = [...el.parentElement.querySelectorAll('.erow')], from = rows.indexOf(el);
+  const rows = [...el.parentElement.querySelectorAll(card ? '.ex' : '.erow')], from = rows.indexOf(el);
   const tops = rows.map(r => r.getBoundingClientRect().top + window.scrollY);
   Object.assign(drag, { on: true, rows, from, to: from, tops, mids: rows.map((r, i) => tops[i] + r.offsetHeight / 2),
-    step: el.offsetHeight + 8, grab: Math.max(0, Math.min(grab, el.offsetHeight - 4)) });
+    step: el.offsetHeight + (card ? 10 : 8), grab: Math.max(0, Math.min(grab, el.offsetHeight - 4)) });
   el.parentElement.classList.add('dragging'); el.classList.add('drag');
   moveDrag();
   drag.raf = requestAnimationFrame(autoScroll);
@@ -966,7 +1013,8 @@ function moveDrag() {
   const { el, rows, tops, mids, from, step } = drag;
   const bottom = i => 2 * mids[i] - tops[i];
   const dy = Math.max(tops[0] - tops[from] - step / 2, Math.min(bottom(tops.length - 1) - bottom(from) + step / 2, drag.y + window.scrollY - drag.grab - tops[from]));
-  const to = drag.to = mids.filter((m, i) => i !== from && m < mids[from] + dy).length;
+  // swap once the leading edge is halfway over the next row
+  const to = drag.to = from - mids.filter((m, i) => i < from && tops[from] + dy < m).length + mids.filter((m, i) => i > from && bottom(from) + dy > m).length;
   rows.forEach((r, i) => { if (r !== el) r.style.transform = i > from && i <= to ? `translateY(${-step}px)` : i < from && i >= to ? `translateY(${step}px)` : ''; });
   el.style.transform = `translateY(${dy}px)`;
 }
@@ -984,16 +1032,22 @@ function endDrag(drop) {
   if (!d.on) return;
   cancelAnimationFrame(d.raf);
   d.rows.forEach(r => { r.style.transform = ''; });
-  d.el.parentElement.classList.remove('dragging'); d.el.classList.remove('drag');
+  const list = d.el.parentElement, card = d.el.classList.contains('ex');
+  list.classList.remove('dragging', 'collapsed'); d.el.classList.remove('drag');
+  if (card) {
+    list.style.paddingTop = app.style.minHeight = '';
+    if (!drop) window.scrollTo(0, d.scroll);
+  }
   if (!drop) return;
   // the click that follows a drag must not open the row
   noClick = true; setTimeout(() => { noClick = false; }, 350);
+  if (card) return openEdit(d.el.dataset.id, 'drop', d.to);
   moveRow(d.from, d.to); render();
 }
 document.addEventListener('pointerdown', e => {
   noClick = false;
-  const head = e.target.closest('.ehead');
-  if (!head || !ui.draft || drag || !e.isPrimary || e.button) return;
+  const head = e.target.closest('.ehead, .xhead');
+  if (!head || e.target.closest('.more') || drag || !e.isPrimary || e.button) return;
   drag = { id: e.pointerId, el: head.parentElement, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
   if (e.target.closest('.handle')) startDrag(); else drag.timer = setTimeout(startDrag, 300);
 });
@@ -1007,7 +1061,7 @@ document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.i
 document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(false); });
 // iOS Safari would scroll the page under a dragged row without this
 document.addEventListener('touchmove', e => { if (drag && drag.on) e.preventDefault(); }, { passive: false });
-document.addEventListener('contextmenu', e => { if (e.target.closest('.ehead')) e.preventDefault(); });
+document.addEventListener('contextmenu', e => { if (e.target.closest('.ehead, .xhead')) e.preventDefault(); });
 document.addEventListener('click', e => { if (noClick) { noClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('keydown', e => {
   if (!ui.draft) return;
@@ -1045,8 +1099,9 @@ function render() {
   else {
     const s = ss[state.tab], nk = `${w}|${state.tab}`;
     const sv = ui.saved;
+    if (ui.menu && !ui.menu.startsWith(nk + '|')) ui.menu = null;
     const saved = sv ? `<div class="editbar" role="status"><span>${sv.once ? 'Changed this workout only' : `Changed every ${DAY[sv.day]} from week ${sv.w}`}</span><button class="btn small" data-savedundo="1">Undo</button></div>` : '';
-    body = `${saved}<div class="shead"><h2 class="stitle cond">${esc(s.title)}</h2><button class="btn small" data-workout="1">Edit workout</button></div>${s.intro ? `<p class="intro">${esc(s.intro)}</p>` : ''}${s.list.length ? s.list.map(ex => exHTML(w, state.tab, ex)).join('') : '<p class="intro">No exercises in this session. Tap Edit workout to add some.</p>'}${changesHTML(w, state.tab)}
+    body = `${saved}<div class="shead"><h2 class="stitle cond">${esc(s.title)}</h2><button class="btn small" data-workout="1">Edit workout</button></div>${s.intro ? `<p class="intro">${esc(s.intro)}</p>` : ''}${s.list.length ? `<div class="exlist">${s.list.map(ex => exHTML(w, state.tab, ex)).join('')}</div>` : '<p class="intro">No exercises in this session. Tap Edit workout to add some.</p>'}${changesHTML(w, state.tab)}
       <div class="notes"><label for="note">Session notes</label><textarea id="note" data-note="${nk}" placeholder="How did it feel? Anything to change next week?">${esc(state.notes[nk])}</textarea></div>`;
   }
   document.getElementById('app').innerHTML = `
@@ -1188,6 +1243,7 @@ app.addEventListener('click', async e => {
   const d = t.dataset;
   if (!d.reset && ui.resetArmed) { ui.resetArmed = false; }
   if (ui.draft) return editClick(t);
+  if (d.week || d.step || d.tab) ui.menu = null;
   if (d.week) { state.week = +d.week; save(); render(); }
   else if (d.step) { state.week = Math.min(24, Math.max(1, state.week + +d.step)); save(); render(); }
   else if (d.tab) { state.tab = d.tab; save(); render(); }
@@ -1241,6 +1297,9 @@ app.addEventListener('click', async e => {
   }
   else if (d.fill) { const kgs = String(d.kg).split(','); ensureLog(d.fill, +d.n).forEach((s, i) => { if (s.w === '') s.w = kgs[i] ?? kgs[kgs.length - 1]; }); save(); render(); }
   else if (d.platesfor) { ui.plates.has(d.platesfor) ? ui.plates.delete(d.platesfor) : ui.plates.add(d.platesfor); render(); document.querySelector(`[data-platesfor="${CSS.escape(d.platesfor)}"]`).focus({ preventScroll: true }); }
+  else if (d.menu) { ui.menu = ui.menu === d.menu ? null : d.menu; render(); document.querySelector(`[data-menu="${CSS.escape(d.menu)}"]`).focus({ preventScroll: true }); }
+  else if (d.do) openEdit(t.closest('.ex').dataset.id, d.do);
+  else if (t.classList.contains('handle')) openEdit(t.closest('.ex').dataset.id, 'reorder'); // keyboard Enter or Space
   else if (d.hist) { ui.open.has(d.hist) ? ui.open.delete(d.hist) : ui.open.add(d.hist); render(); }
   else if (d.export) { ui.showExport = !ui.showExport; render(); }
   else if (d.copy) {
