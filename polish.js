@@ -34,7 +34,7 @@ function offerUndo(label) {
 }
 // Capture phase, so the records are read before anything is removed.
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-del],[data-uneat],[data-unneed],[data-cleardone],[data-clearbought]');
+  const t = e.target.closest('[data-del],[data-uneat],[data-unneed],[data-cleardone],[data-clearbought],[data-stepdel]');
   if (!t) return;
   const label = t.getAttribute('aria-label');
   offerUndo(label ? label.replace(/^(Delete|Remove) (.*)$/, '$2 removed') : 'Cleared');

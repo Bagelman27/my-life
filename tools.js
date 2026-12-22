@@ -300,7 +300,8 @@ document.addEventListener('change', e => {
 function reviewCard() {
   const b = (pokerData() || {}).bankroll;
   const link = window.showOpenFilePicker ? '<div class="btns tool"><button data-linksummary="1">Link the summary file</button><button data-readsummary="1">Sync with it</button></div><p class="muted">Link it once on this laptop. Sessions and drill answers then travel both ways.</p>' : '';
-  if (!b) return card('Poker Review bankroll', empty('Run "Poker Review (linked)" in the tools folder, then load or link the summary.') + link);
+  // with no figures it is only an instruction, which a phone can do without
+  if (!b) return phone.matches ? '' : card('Poker Review bankroll', empty('Run "Poker Review (linked)" in the tools folder, then load or link the summary.') + link);
   const gbp = n => `${n < -0.004 ? '-' : ''}£${Math.abs(+n || 0).toFixed(2)}`;
   const stat = (label, n) => `<div class="row"><span class="grow">${label}</span><strong class="${n < 0 ? 'late' : ''}">${gbp(n)}</strong></div>`;
   return card('Poker Review bankroll', `<div class="big">${gbp(b.bankroll)}</div>${stat('Online', b.online)}${stat('Live', b.live)}

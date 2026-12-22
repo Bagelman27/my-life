@@ -26,8 +26,8 @@ function findIn(items, query) {
 // the row on screen that carries this record's key
 function rowFor(key) {
   const k = CSS.escape(key);
-  const el = document.querySelector(['done', 'edititem', 'del', 'got', 'need', 'eat', 'uneat'].map(a => `#view [data-${a}="${k}"]`).join());
-  return el && el.closest('.row');
+  const el = document.querySelector(['done', 'edititem', 'del', 'got', 'need', 'eat', 'uneat'].map(a => `#view .row [data-${a}="${k}"], #view .witem [data-${a}="${k}"]`).join());
+  return el && el.closest('.row, .witem');
 }
 function gymExercises() {
   const w = gym();
@@ -93,6 +93,8 @@ function findItems() {
 // an outline for two seconds, with no movement
 function reveal(el) {
   if (!el) return;
+  const fold = el.closest('details');
+  if (fold) fold.open = true;
   el.scrollIntoView({ block: 'center' });
   el.style.outline = '2px solid var(--accent)';
   el.style.outlineOffset = '2px';

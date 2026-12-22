@@ -272,9 +272,57 @@ const tasks = () => list('school').concat(minervaTasks()).sort((a, b) => a.done 
 const titleBox = (key, title, body, cls = '') => key
   ? `<button type="button" class="rowedit grow ${cls}" data-edititem="${esc(key)}" aria-label="Edit ${esc(title)}">${body}</button>`
   : `<span class="grow ${cls}">${body}</span>`;
-function taskRow(t) {
-  const late = !t.done && t.due < today();
-  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button>${titleBox(t.minerva ? '' : t.key, t.title, `${esc(shortTitle(t.title))}<br><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}${t.course ? ', ' + esc(t.course) : ''}</span>`, t.done ? 'struck' : '')}${t.minerva ? '' : `<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button>`}</div>`;
+// steps: School's rows have the Steps button; elsewhere the count is only said
+function taskRow(t, steps) {
+  const late = !t.done && t.due < today(), open = steps && stepsOpen === t.key, count = steps && stepsText(t);
+  return `<div class="row ${steps ? 'stepped' : ''}"><button class="tick ${t.done ? 'on' : ''}" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button>${titleBox(t.minerva ? '' : t.key, t.title, `${esc(shortTitle(t.title))}<br><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}${t.course ? ', ' + esc(t.course) : ''}</span>${steps ? '' : stepsNote(t)}`, t.done ? 'struck' : '')}${steps ? `<button class="stepsbtn" data-steps="${esc(t.key)}" aria-expanded="${open}" aria-label="Steps for ${esc(t.title)}${count ? `, ${count} done` : ''}">${count || 'Steps'}</button>` : ''}${t.minerva ? '' : `<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button>`}</div>${open ? stepsBox(t) : ''}`;
+}
+
+// ---- Steps for a deadline: steps|<id> = { list: [{ t: words, d: done }] }, apart from the deadline itself ----
+let stepsOpen = null; // the deadline whose steps are showing
+// kept under the feed's own id, so a moved date keeps them
+const stepsKey = t => (!t.minerva || db['steps|' + t.key] ? 'steps|' + t.key : 'steps|' + stableId(minervaTasks())(t));
+const stepsOf = key => get(key, { list: [] }).list;
+const addStep = (steps, words) => {
+  const t = words.trim().slice(0, STEP_LENGTH);
+  return t && steps.length < STEP_MAX ? [...steps, { t, d: false }] : steps;
+};
+function stepsText(t) {
+  const steps = stepsOf(stepsKey(t));
+  return steps.length ? `${steps.filter(s => s.d).length} of ${steps.length}` : '';
+}
+const stepsNote = t => { const n = stepsText(t); return n ? `<span class="muted stepsnote">${n} steps</span>` : ''; };
+function stepsBox(t) {
+  const key = stepsKey(t), steps = stepsOf(key), k = esc(key);
+  return `<div class="steps" role="group" aria-label="Steps for ${esc(t.title)}">${steps.map((s, i) => `<div class="row"><button class="tick ${s.d ? 'on' : ''}" data-steptick="${k}" data-i="${i}" aria-pressed="${s.d}" aria-label="Done ${esc(s.t)}">${ic('check')}</button><span class="grow ${s.d ? 'struck' : ''}">${esc(s.t)}</span><button class="icon" data-stepdel="${k}" data-i="${i}" aria-label="Remove ${esc(s.t)}">${ic('close')}</button></div>`).join('')}
+    ${steps.length < STEP_MAX ? `<form data-form="step" data-group="${k}"><input type="text" name="step" required maxlength="${STEP_LENGTH}" placeholder="Add a step" aria-label="Add a step" autocomplete="off"><button>Add</button></form>` : empty(`${STEP_MAX} steps is the most.`)}</div>`;
+}
+// a redraw that leaves the keyboard or screen reader where it was
+function redrawKeeping() {
+  const again = sameControl(document.activeElement);
+  render();
+  const el = again && document.querySelector(again);
+  if (el) el.focus({ preventScroll: true });
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-steps],[data-steptick],[data-stepdel]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.steps) stepsOpen = stepsOpen === d.steps ? null : d.steps;
+  else {
+    const key = d.steptick || d.stepdel, i = +d.i;
+    set(key, { list: d.stepdel ? stepsOf(key).filter((_, n) => n !== i) : stepsOf(key).map((s, n) => (n === i ? { ...s, d: !s.d } : s)) });
+  }
+  redrawKeeping();
+});
+// Self-check, run stepsCheck() in the console. Saves nothing.
+function stepsCheck() {
+  const full = Array.from({ length: STEP_MAX }, () => ({ t: 'x', d: false })), one = addStep([], '  Read the brief  ');
+  const id = stableId([{ key: 'mdone|a|2026-12-30', minerva: true }, { key: 'mdone|b|2026-12-01', minerva: true }, { key: 'mdone|b|2026-12-08', minerva: true }]);
+  return JSON.stringify(one) === '[{"t":"Read the brief","d":false}]' && addStep(one, '  ') === one && addStep(full, 'more') === full
+    && addStep([], 'y'.repeat(200))[0].t.length === STEP_LENGTH && RECORD_OK.steps({ list: full }) && !RECORD_OK.steps({ list: [...full, ...one] })
+    && id({ key: 'mdone|a|2027-01-09', minerva: true }) === 'mdone|a' && id({ key: 'mdone|a|2026-12-30', minerva: true }) === 'mdone|a'
+    && id({ key: 'mdone|b|2026-12-01', minerva: true }) === 'mdone|b|2026-12-01' && id({ key: 'school|c' }) === 'school|c';
 }
 function links(group) {
   const rows = list('link').filter(l => l.group === group);
@@ -282,7 +330,7 @@ function links(group) {
     + `<form data-form="link" data-group="${group}"><input type="text" name="name" required placeholder="Name"><input type="url" name="url" required placeholder="https://…"><button>Add link</button></form>`;
 }
 function schoolView() {
-  return `<div class="split school"><div class="main">${card('Assignments and deadlines', (groupedTasks(tasks()) || empty('Nothing due.') + startButton('school', 'Add a deadline'))
+  return `<div class="split school"><div class="main">${card('Assignments and deadlines', (groupedTasks(tasks(), true) || empty('Nothing due.') + startButton('school', 'Add a deadline'))
     + (get('cfg|minerva') || get('cal|minerva') ? '' : linkRow('settings', 'Connect Minerva', '', 'Data'))
     + '<form data-form="school"><input type="text" name="title" required placeholder="What is due"><input type="text" name="course" placeholder="Module"><input type="date" name="due" aria-label="Due date, or end the title with a day"><button class="primary">Add</button></form>', 'deadlines')}${gradeCard()}</div>
     <div class="rail">${focusCard('school')}${uniCard()}
@@ -330,19 +378,64 @@ function monthGrid() {
   return `<div class="monthbar"><button data-month="-1" aria-label="Previous month">${ic('left')}</button><strong>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</strong><button data-month="1" aria-label="Next month">${ic('right')}</button></div>
     <div class="cal">${grid}</div><p class="key"><i class="event"></i> Event <i class="due"></i> Deadline <i class="todo"></i> To-do</p>`;
 }
+// ---- Week view ----
+const CALVIEW = 'life:calview'; // per device
+const calView = () => (localStorage.getItem(CALVIEW) === 'week' ? 'week' : 'month');
+// Monday to Sunday of the week holding a day
+const weekDays = day => { const monday = mondayOf(fromIso(day)); return Array.from({ length: 7 }, (_, i) => iso(addDays(monday, i))); };
+function weekLabel(days) {
+  const [a, b] = [fromIso(days[0]), fromIso(days[6])], short = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `${a.getMonth() === b.getMonth() ? a.getDate() : short(a)} to ${short(b)}`;
+}
+// Self-check, run weekCheck() in the console. 2027-01-01 is a Friday.
+function weekCheck() {
+  const days = weekDays('2027-01-01');
+  return days.join() === '2026-12-28,2026-12-29,2026-12-30,2026-12-31,2027-01-01,2027-01-02,2027-01-03'
+    && weekDays('2026-12-28').join() === days.join() && weekDays('2027-01-03').join() === days.join() && weekDays('2027-01-04')[0] === '2027-01-04'
+    && weekLabel(days) === '28 Dec to 3 Jan' && weekLabel(weekDays('2026-12-23')) === '21 to 27 Dec';
+}
+// the month shown and the chosen day stay together when the view changes
+function setCalView(view) {
+  localStorage.setItem(CALVIEW, view);
+  if (view === 'month') calMonth = calDay.slice(0, 7);
+  else if (!calDay.startsWith(calMonth)) calDay = today().startsWith(calMonth) ? today() : calMonth + '-01';
+}
+// a day's events, deadlines and to-dos in time order (no time first), then the gym session
+function weekItems(day) {
+  const at = (time, kind, body) => ({ time: time || '', html: `<div class="witem ${kind}">${body}</div>` });
+  const items = events(day, day).map(e => at(e.time, 'event', titleBox(e.key, e.title, `<span class="muted">${esc(eventTime(e))}</span> ${esc(shortTitle(e.title))}${e.place ? `<span class="muted place">${esc(e.place)}</span>` : ''}`)))
+    .concat(tasks().filter(t => !t.done && t.due === day).map(t => at(t.time, 'due', titleBox(t.minerva ? '' : t.key, t.title, `<span class="muted">Due${t.time ? ' ' + esc(t.time) : ''}</span> ${esc(shortTitle(t.title))}${stepsNote(t)}`))))
+    .concat(todos().filter(t => !t.done && t.due === day).map(t => at('', 'todo', `<button class="tick" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button>${titleBox(t.key, t.title, esc(t.title))}`)))
+    .sort((a, b) => a.time.localeCompare(b.time)).map(x => x.html);
+  const w = gym(), week = programmeWeek(get('cfg|start'), day), dow = DOW[fromIso(day).getDay()];
+  const session = w && week >= 1 && week <= 24 && w.gymToday(week, dow);
+  if (session) items.push(`<div class="witem gym"><button class="rowedit grow" data-opengym="${dow}" data-gymweek="${week}" aria-label="Open gym session ${esc(session.title)}"><span class="muted">Gym</span> ${esc(session.title)}</button></div>`);
+  return items;
+}
+function weekGrid() {
+  const days = weekDays(calDay);
+  return `<div class="monthbar"><button data-calweek="-1" aria-label="Previous week">${ic('left')}</button><strong>${weekLabel(days)}</strong><button data-calweek="1" aria-label="Next week">${ic('right')}</button></div>
+    <div class="week">${days.map(day => {
+    const items = weekItems(day), now = day === today();
+    return `<div class="wday ${now ? 'now' : ''} ${day === calDay ? 'sel' : ''}"><button class="whead" data-day="${day}" aria-pressed="${day === calDay}" aria-label="${nice(day)}${now ? ', today' : ''}, ${plural(items.length, 'item')}">${DOW[fromIso(day).getDay()]} <b>${fromIso(day).getDate()}</b>${now ? ' <span>Today</span>' : ''}</button>${items.join('') || '<p class="muted">Nothing</p>'}</div>`;
+  }).join('')}</div>`;
+}
 function calendarView() {
-  const connected = calendarLinks().length || get('cal|import', { events: [] }).events.length, upcoming = tasks().filter(t => !t.done).slice(0, 8);
+  const connected = calendarLinks().length || get('cal|import', { events: [] }).events.length, view = calView();
+  const open = tasks().filter(t => !t.done), most = phone.matches ? 4 : 8, mine = todos(), finished = mine.filter(t => t.done);
   const onDay = events(calDay, calDay).map(e => eventRow(e)).join('')
-    + tasks().filter(t => t.due === calDay).map(taskRow).join('')
+    + tasks().filter(t => t.due === calDay).map(t => taskRow(t)).join('')
     + todos().filter(t => t.due === calDay).map(todoRow).join('');
-  return `<div class="split month"><section class="group" aria-label="Month"><div class="panel">${monthGrid()}</div></section><div class="rail">
+  const views = `<div class="parts calview" role="group" aria-label="Calendar view">${[['month', 'Month'], ['week', 'Week']].map(([id, name]) => `<button data-calview="${id}" aria-pressed="${view === id}">${name}</button>`).join('')}</div>`;
+  return `<div class="split month"><section class="group" aria-label="${view === 'week' ? 'Week' : 'Month'}"><div class="panel">${views}${view === 'week' ? weekGrid() : monthGrid()}</div></section><div class="rail">
     ${card(nice(calDay), (onDay || empty('Nothing on this day.') + startButton('event', 'Add an event'))
       + (connected ? '' : linkRow('settings', 'Connect a calendar', '', 'Data'))
       + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><button class="primary">Add event</button></form>`)}
-    ${card('Deadlines', groupedTasks(upcoming) || empty('No deadlines. Add them under School.'))}
-    ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.') + startButton('todo', 'Add a to-do'))
-      + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional">' + repeatSelect('', ' aria-label="Repeat"') + '<button class="primary">Add</button></form>'
-      + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}</div></div>`;
+    ${card('Deadlines', (groupedTasks(open.slice(0, most)) || empty('No deadlines. Add them under School.'))
+      + (open.length > most ? linkRow('school', `${open.length - most} more`, '') : ''))}
+    ${card('Things to do', (mine.filter(t => !t.done).map(todoRow).join('') || empty('Nothing to do.') + startButton('todo', 'Add a to-do'))
+      + (finished.length ? doneFold('todo', finished.length, finished.map(todoRow).join('') + '<div class="btns"><button data-cleardone="1">Clear finished</button></div>') : '')
+      + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional">' + repeatSelect('', ' aria-label="Repeat"') + '<button class="primary">Add</button></form>')}</div></div>`;
 }
 function calendarsCard() {
   const imp = get('cal|import');
@@ -428,7 +521,8 @@ function pokerView() {
     Drills: `${drillCard()}
     ${p && p.worst.length ? card('Mistakes to revisit', p.worst.map(m => `<div class="row"><span class="grow">${cards(m.hero)} <span class="muted">${esc(m.pos)} · ${esc(m.street)} · ${esc(m.date)}</span></span><span>${m.lost.toFixed(1)} bb</span></div>`).join('')) : ''}
     ${spots}`,
-    Results: `${reviewCard()}${sessionCards()}`,
+    // with no bankroll yet, the card goes after your own figures
+    Results: (p && p.bankroll ? [reviewCard(), sessionCards()] : [sessionCards(), reviewCard()]).join(''),
     Study: `${card('Study log', `<div class="big">${weekMin} min</div>${empty('In the last 7 days.')}${log.slice(0, 8).map(l => `<div class="row"><span class="muted">${nice(l.date)}</span><span class="grow">${l.min} min · ${esc(l.note)}</span><button class="icon" data-del="${l.key}" aria-label="Delete entry">${ic('close')}</button></div>`).join('')}
       <form data-form="study"><input type="number" name="min" min="1" required placeholder="min"><input type="text" name="note" placeholder="What you studied"><button class="primary">Log</button></form>`)}
     ${focusCard('poker')}${card('Study tools', links('poker'))}${review}`
@@ -444,7 +538,7 @@ function nextUp() {
   return card('Due next', open.map(t => {
     const n = daysUntil(t.due);
     return `<div class="row"><span class="count ${n <= 3 ? 'soon' : ''}">${Math.abs(n)}<small>${Math.abs(n) === 1 ? 'day' : 'days'}${n < 0 ? ' late' : ''}</small></span>
-      ${titleBox(t.minerva ? '' : t.key, t.title, `<span class="title">${esc(shortTitle(t.title))}</span><span class="muted">${nice(t.due)}${t.time ? ' at ' + esc(t.time) : ''}</span>`)}
+      ${titleBox(t.minerva ? '' : t.key, t.title, `<span class="title">${esc(shortTitle(t.title))}</span><span class="muted">${nice(t.due)}${t.time ? ' at ' + esc(t.time) : ''}</span>${stepsNote(t)}`)}
       <button class="tick" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button></div>`;
   }).join('') + (more > 0 ? linkRow('school', `${more} more overdue`, '') : ''), 'due');
 }
@@ -485,7 +579,7 @@ const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 // ---- Today on a phone: what is next, then logging, then the rest ----
 function dueRow(t) {
   const n = daysUntil(t.due), when = n < 0 ? `${plural(-n, 'day')} late` : n ? `Due in ${plural(n, 'day')}` : 'Due today';
-  return `<div class="row">${titleBox(t.minerva ? '' : t.key, t.title, `<span class="title">${esc(shortTitle(t.title))}</span><span class="${n < 0 ? 'late' : 'muted'}">${when}${t.time ? ' at ' + esc(t.time) : ''}</span>`)}<button class="tick" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button></div>`;
+  return `<div class="row">${titleBox(t.minerva ? '' : t.key, t.title, `<span class="title">${esc(shortTitle(t.title))}</span><span class="${n < 0 ? 'late' : 'muted'}">${when}${t.time ? ' at ' + esc(t.time) : ''}</span>${stepsNote(t)}`)}<button class="tick" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button></div>`;
 }
 function nextCard(day, g) {
   const d = today();
@@ -738,7 +832,9 @@ document.addEventListener('click', async e => {
   const d = t.dataset;
   if (d.tab) { location.hash = d.tab; return; }
   if (d.month) { const m = fromIso(calMonth + '-01'); calMonth = iso(new Date(m.getFullYear(), m.getMonth() + +d.month, 1)).slice(0, 7); }
-  else if (d.day) { calDay = d.day; calMonth = d.day.slice(0, 7); }
+  else if (d.day) { calDay = d.day; calMonth = d.day.slice(0, 7); redrawKeeping(); return; }
+  else if (d.calview) { setCalView(d.calview); redrawKeeping(); return; }
+  else if (d.calweek) { calDay = iso(addDays(fromIso(calDay), 7 * d.calweek)); calMonth = calDay.slice(0, 7); redrawKeeping(); return; }
   else if (d.cleardone) todos().filter(t => t.done).forEach(t => set(t.key, null));
   else if (d.check) set(d.check, get(d.check, 0) ? 0 : 1);
   else if (d.restday) set('rest|' + d.restday, resting(d.restday) ? null : true);
@@ -757,10 +853,13 @@ document.addEventListener('click', async e => {
       set(d.done, { ...item, due });
     } else set(d.done, { ...item, done: !item.done });
   }
-  else if (d.del) set(d.del, null);
+  else if (d.del) {
+    set(d.del, null);
+    if (d.del.startsWith('school|') && get('steps|' + d.del)) set('steps|' + d.del, null); // Undo brings both back
+  }
   else if (d.nightopen) nightOpen = !nightOpen;
   else if (d.night) { const w = gym(); w.gymToggleNight(programmeWeek(get('cfg|start'), viewDay()), DOW[fromIso(viewDay()).getDay()], d.night); captureGym(); onChange(); }
-  else if (d.opengym) { gymShown = today(); gym().gymOpen(programmeWeek(get('cfg|start'), viewDay()), d.opengym); location.hash = 'gym'; return; }
+  else if (d.opengym) { gymShown = today(); gym().gymOpen(+d.gymweek || programmeWeek(get('cfg|start'), viewDay()), d.opengym); location.hash = 'gym'; return; }
   else if (d.opt) {
     picked = +d.opt;
     const k = 'card|' + drillKey(drill), old = get(k, { box: 0 }), grade = drill.opts[picked][1];
@@ -844,6 +943,13 @@ document.addEventListener('submit', async e => {
   }
   if (kind === 'todo' && v.repeat && !v.due) v.due = today();
   dropDrafts(f);
+  if (kind === 'step') { // the box keeps focus, so several can be typed one after another
+    set(f.dataset.group, { list: addStep(stepsOf(f.dataset.group), v.step) });
+    render();
+    const box = document.querySelector('#view form[data-form="step"] input');
+    if (box) box.focus({ preventScroll: true });
+    return;
+  }
   if (kind === 'minerva') {
     set('cfg|minerva', v.url.trim());
     if (!auth()) status('Link saved. It refreshes once sync is set up.', true);
@@ -918,7 +1024,7 @@ $('#gym').addEventListener('load', () => {
   gymPlace = null;
   if (place && place.tab && w) w.gymOpen(place.week, place.tab);
   else gymShown = '';
-  captureGym(); if (['today', 'gym', 'health'].includes(tab)) render(); });
+  captureGym(); if (['today', 'gym', 'health', 'calendar'].includes(tab)) render(); });
 
 // First run: a few starting links, with u = 1 so anything from another device wins.
 [['gto', 'poker', 'GTO Wizard', 'https://app.gtowizard.com/'], ['minerva', 'school', 'Minerva', 'https://minerva.leeds.ac.uk/']].forEach(([id, group, name, url]) => {

@@ -32,14 +32,47 @@ function uneat(key) {
 }
 
 const removeButton = (attribute, key, name) => `<button class="icon" ${attribute}="${key}" aria-label="Remove ${esc(name)}">${ic('close')}</button>`;
-const mealLine = (meal, extra) => `<div class="row"><span class="grow">${esc(meal.name)}<br><span class="muted">${extra}${describe(meal)}</span></span>`;
+const mealLine = (meal, extra, said = describe(meal)) => `<div class="row"><span class="grow">${esc(meal.name)}<br><span class="muted">${extra}${said}</span></span>`;
+// On a phone a meal row only says calories and protein.
+const brief = meal => (phone.matches && MACROS.slice(0, 2).filter(([id]) => meal[id]).map(([id, unit]) => `${Math.round(meal[id])} ${unit}`).join(', ')) || describe(meal);
+
+// The day's calories and protein against the targets (the same totals as Today), then what else the logged meals held.
+function dayProgress(day, eaten) {
+  const bars = ['calories', 'protein'].map(id => metric(METRICS.find(m => m.id === id))).filter(m => m.on && m.target).map(m => {
+    const v = dayVal(day, m.id), over = overBy(m, v), done = v >= m.target;
+    const figures = `${v} of ${m.target} ${m.unit}`, left = over ? `${over} over` : done ? 'Done' : `${Math.ceil(m.target - v)} left`;
+    return `<div class="eatbar"><p><strong>${m.name}</strong> <span>${figures}</span></p><div class="bar" role="img" aria-label="${m.name}: ${figures}, ${left}"><i class="${done ? 'full' : ''}" style="width:${Math.min(100, v / m.target * 100).toFixed(1)}%"></i></div><p class="muted">${left}</p></div>`;
+  }).join('');
+  const total = sumUp(eaten), micro = extrasText(Object.fromEntries(EXTRAS.map(([id]) => [id, eaten.reduce((s, m) => s + (m[id] || 0), 0)])));
+  const more = [['carbs', 'carbs'], ['fat', 'fat']].filter(([id]) => total[id]).map(([id, name]) => `${Math.round(total[id])} g ${name}`).concat(micro || []).join(', ');
+  return bars + (more ? `<p class="muted">${more}</p>` : '');
+}
+
+// Up to 3 saved meals within the calories left: the most protein first while protein is short, else as given (latest first).
+function fitting(saved, left, short) {
+  if (!(left > 150)) return [];
+  const fit = saved.filter(m => m.calories > 0 && m.calories <= left);
+  if (short) fit.sort((a, b) => (b.protein || 0) - (a.protein || 0));
+  return fit.slice(0, 3);
+}
+// Self-check, run fitsCheck() in the console.
+function fitsCheck() {
+  const saved = [{ name: 'a', calories: 700, protein: 10 }, { name: 'b', calories: 200 }, { name: 'c', protein: 50 }, { name: 'd', calories: 400, protein: 30 }, { name: 'e', calories: 300, protein: 20 }];
+  const names = (left, short) => fitting(saved, left, short).map(m => m.name).join('');
+  return names(500, true) === 'deb' && names(500, false) === 'bde' && names(800, false) === 'abd' && names(150, false) === '' && names(160, false) === '' && saved[0].name === 'a';
+}
+function fitsRow(saved) {
+  const [kcal, protein] = ['calories', 'protein'].map(id => metric(METRICS.find(m => m.id === id))), d = today();
+  if (!kcal.on || !kcal.target) return '';
+  const fit = fitting(saved, kcal.target - dayVal(d, 'calories'), protein.on && dayVal(d, 'protein') < protein.target);
+  return fit.length ? `<p class="muted">Fits what’s left</p><div class="fits">${fit.map(m => `<button data-eat="${m.key}" aria-label="Ate this: ${esc(m.name)}, ${Math.round(m.calories)} kcal"><span>${esc(m.name)}</span> <span class="muted">${Math.round(m.calories)} kcal</span></button>`).join('')}</div>` : '';
+}
 
 function mealsCard() {
-  const day = viewDay(), eaten = eatenOn(day), total = sumUp(eaten), saved = recentMeals(), before = eatenOn(iso(addDays(fromIso(day), -1)));
-  const micro = extrasText(Object.fromEntries(EXTRAS.map(([id]) => [id, eaten.reduce((s, m) => s + (m[id] || 0), 0)])));
-  const rows = eaten.map(e => mealLine(e, '') + editButton(e.key, e.name) + removeButton('data-uneat', e.key, e.name) + '</div>').join('');
-  const library = saved.map(m => mealLine(m, '') + `<button data-eat="${m.key}">Ate this</button>${editButton(m.key, m.name)}${removeButton('data-del', m.key, m.name)}</div>`).join('');
-  return card('Meals', `${rows ? `<p class="muted">Eaten ${day === today() ? 'today' : nice(day)}: ${describe(total)}${micro ? '. Also ' + micro : ''}</p>${rows}` : empty('Nothing logged for this day. Meals you add fill in your calories and protein.') + (saved.length ? '' : startButton('meal', 'Add your first meal'))}
+  const day = viewDay(), eaten = eatenOn(day), saved = recentMeals(), before = eatenOn(iso(addDays(fromIso(day), -1)));
+  const rows = eaten.map(e => mealLine(e, '', brief(e)) + editButton(e.key, e.name) + removeButton('data-uneat', e.key, e.name) + '</div>').join('');
+  const library = saved.map(m => mealLine(m, '', brief(m)) + `<button data-eat="${m.key}">Ate this</button>${editButton(m.key, m.name)}${removeButton('data-del', m.key, m.name)}</div>`).join('');
+  return card('Meals', `${dayProgress(day, eaten)}${day === today() ? fitsRow(saved) : ''}${rows || empty('Nothing logged for this day. Meals you add fill in your calories and protein.') + (saved.length ? '' : startButton('meal', 'Add your first meal'))}
     ${before.length ? `<div class="btns"><button data-yesterday="1">Same as the day before (${before.length})</button></div>` : ''}
     ${library ? `<p class="muted">Your meals, latest first</p><div class="scroll">${library}</div>` : ''}
     ${foodBuilder()}<form data-form="meal"><input type="text" name="name" required maxlength="60" placeholder="Meal, such as 2 eggs and toast" list="saved-names" autocomplete="off">

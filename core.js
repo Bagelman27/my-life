@@ -259,7 +259,9 @@ const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isDay = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
 const isText = v => typeof v === 'string';
 // what the screens rely on, by the part of the key before the first "|"; unknown kinds pass, for newer versions
+const STEP_MAX = 30, STEP_LENGTH = 120; // a deadline's steps
 const RECORD_OK = {
+  steps: v => isObject(v) && Array.isArray(v.list) && v.list.length <= STEP_MAX && v.list.every(s => isObject(s) && isText(s.t) && s.t.length <= STEP_LENGTH && typeof s.d === 'boolean'),
   day: v => Number.isFinite(v) || typeof v === 'boolean',
   weight: v => isObject(v) && Number.isFinite(v.kg),
   sleep: v => isObject(v) && Array.isArray(v.parts) && v.parts.every(p => Array.isArray(p) && isText(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])),
@@ -289,7 +291,7 @@ function readBackup(data, gymCheck) {
     const bad = () => { throw new Error('damaged record ' + k.slice(0, 40)); };
     if (!k.includes('|') || !isObject(r) || !('v' in r) || !Number.isFinite(r.u)) bad();
     // keys end up in the page's markup; only calendar ids (escaped there) may hold these
-    if (/["<>]/.test(k) && !k.startsWith('mdone|')) bad();
+    if (/["<>]/.test(k) && !/^(steps\|)?mdone\|/.test(k)) bad();
     if (r.v === null) continue;
     const [kind, part, ...rest] = k.split('|');
     if (kind === 'gym') {

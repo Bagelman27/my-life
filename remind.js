@@ -46,17 +46,19 @@ function buildICS(items, now) {
 }
 
 // ---- What goes in it ----
+// A Minerva item keeps its id when its date moves, unless the feed uses that id more than once. Own items keep their key.
+// Also used for a deadline's steps (app.js).
+function stableId(rows) {
+  const bare = t => t.key.split('|').slice(0, -1).join('|'), times = {};
+  rows.filter(t => t.minerva).forEach(t => { times[bare(t)] = (times[bare(t)] || 0) + 1; });
+  return t => (t.minerva && times[bare(t)] === 1 ? bare(t) : t.key);
+}
 // Unfinished deadlines and one-off to-dos dated today or later. "mylife-" marks them as ours,
 // so parseICS leaves them out when the Apple calendar is read back in.
 function remindItems() {
   const d = today(), mine = tasks().concat(todos().filter(t => !t.repeat)).filter(t => !t.done && t.due && t.due >= d);
-  // a Minerva item keeps its id when its date moves, unless the feed uses that id more than once
-  const times = {};
-  mine.filter(t => t.minerva).forEach(t => { const id = t.key.split('|').slice(0, -1).join('|'); times[id] = (times[id] || 0) + 1; });
-  return mine.map(t => {
-    const id = t.minerva ? t.key.split('|').slice(0, -1).join('|') : t.key;
-    return { uid: 'mylife-' + (times[id] === 1 ? id : t.key).replace(/[^\w.@-]/g, '-'), title: shortTitle(t.title), date: t.due, time: t.time || '' };
-  });
+  const id = stableId(mine);
+  return mine.map(t => ({ uid: 'mylife-' + id(t).replace(/[^\w.@-]/g, '-'), title: shortTitle(t.title), date: t.due, time: t.time || '' }));
 }
 // Each with its sequence number, and whether it has changed or was never exported.
 function remindState() {

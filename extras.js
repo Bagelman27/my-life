@@ -32,12 +32,28 @@ function summaryLine() {
 }
 
 // ---- Deadlines under headings ----
-function groupedTasks(rows) {
+// school: the finished ones fold away, newest first
+function groupedTasks(rows, school) {
   const d = today(), week = iso(addDays(new Date(), 7));
   return [['Overdue', t => !t.done && t.due < d], ['Today', t => !t.done && t.due === d],
     ['Next 7 days', t => !t.done && t.due > d && t.due <= week], ['Later', t => !t.done && t.due > week], ['Done', t => t.done]]
-    .map(([name, test]) => { const mine = rows.filter(test); return mine.length ? `<h3 class="when">${name}</h3>${mine.map(taskRow).join('')}` : ''; }).join('');
+    .map(([name, test]) => {
+      const mine = rows.filter(test);
+      if (!mine.length) return '';
+      const draw = some => some.map(t => taskRow(t, school)).join('');
+      if (!school || name !== 'Done') return `<h3 class="when">${name}</h3>${draw(mine)}`;
+      // a tick has no date of its own, so the record's last change is taken as when it was done
+      mine.sort((a, b) => ((db[b.key] || {}).u || 0) - ((db[a.key] || {}).u || 0));
+      return doneFold('school', mine.length, draw(mine.slice(0, 30)) + (mine.length > 30 ? empty('The newest 30 are shown.') : ''));
+    }).join('');
 }
+// A folded "Done (n)" list. Whether it is open is remembered while the app is, so a redraw leaves it alone.
+const openFolds = new Set();
+document.addEventListener('toggle', e => {
+  const id = e.target.dataset && e.target.dataset.fold;
+  if (id) openFolds[e.target.open ? 'add' : 'delete'](id);
+}, true);
+const doneFold = (id, count, body) => `<details class="donefold" data-fold="${id}" ${openFolds.has(id) ? 'open' : ''}><summary>${ic('right')}Done (${count})</summary>${body}</details>`;
 
 // ---- Quick add ----
 const sheet = () => document.getElementById('quick');
@@ -45,7 +61,7 @@ function openQuick() {
   const meals = recentMeals().slice(0, 3);
   sheet().innerHTML = `<div class="sheet-head"><h2>Quick add</h2><button class="icon" data-closequick="1" aria-label="Close">${ic('close')}</button></div>
     <div class="btns"><button data-add="day|${viewDay()}|water" data-n="250">+250 ml water</button><button data-add="day|${viewDay()}|water" data-n="500">+500 ml water</button></div>
-    ${meals.map(m => `<div class="row"><span class="grow">${esc(m.name)}<br><span class="muted">${describe(m)}</span></span><button data-eat="${m.key}">Ate this</button></div>`).join('')}
+    ${meals.map(m => `<div class="row"><span class="grow">${esc(m.name)}<br><span class="muted">${brief(m)}</span></span><button data-eat="${m.key}">Ate this</button></div>`).join('')}
     <div class="btns"><button data-newmeal="1">${meals.length ? 'Another meal' : 'Add a meal'}</button></div>
     <form data-form="weight" data-group="quick"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="Weight, kg" aria-label="Weight in kg"><button>Save</button></form>
     <form data-form="todo" data-group="quick"><input type="text" name="title" required placeholder="Something to do" aria-label="New to-do"><input type="hidden" name="due" value=""><button>Add</button></form>
