@@ -71,6 +71,9 @@ button.tick.on{background:var(--good) padding-box;box-shadow:none;color:var(--on
 button.icon{width:40px;min-height:40px;flex:none;padding:0;background:transparent;color:var(--muted)}
 button.icon[aria-pressed=true]{color:var(--accent)}
 
+/* a row's title that opens its editor: looks like the plain text it replaced */
+button.rowedit{display:block;min-height:40px;padding:0;border-radius:0;background:none;font:inherit;text-align:left}
+
 /* health */
 .metric{flex-wrap:wrap;padding:10px 0}
 .metric>.grow{flex-basis:100%}
@@ -222,8 +225,6 @@ a.row.area-calendar>svg:first-child{color:var(--area-calendar)}
 @media (max-width:799px){
   .cols{display:flex;flex-direction:column}
   .cols>div{display:contents}
-  .cols .due{order:1}.cols .onday{order:2}.cols .day{order:3}
-  .cols .group{order:4}.cols .due{order:1}.cols .onday{order:2}.cols .day{order:3}.cols .todos{order:5}.cols .also{order:6}
   header{margin:2px 2px 10px}
   h1{font-size:1.65rem;white-space:nowrap;flex:none}
   #status{flex:1;max-width:none;min-width:0}
@@ -354,9 +355,11 @@ button.gymrow{display:flex;width:100%;gap:12px;padding:8px 0;background:none;tex
   #view{display:flex;flex-direction:column}
   .board,.cols,.cols>div{display:contents}
   .hero{order:0}
-  .board .group,.cols .group{order:4}
-  .board .due{order:1}.cols .onday{order:2}.cols .day{order:3}.cols .todos{order:5}
-  .board .trends{order:6}.board .activity{order:7}.cols .also{order:8}
+  /* Today: log first, then what needs doing, charts last. Other cards (gym, nightly) sit at 5. */
+  #view[data-tab=today] :is(.board,.cols) .group{order:5}
+  #view[data-tab=today] .group.day{order:1}#view[data-tab=today] .group.alerts{order:2}#view[data-tab=today] .group.due{order:3}
+  #view[data-tab=today] .group.onday{order:4}#view[data-tab=today] .group.todos{order:6}#view[data-tab=today] .group.trends{order:7}
+  #view[data-tab=today] .group.activity{order:8}#view[data-tab=today] .group.also{order:9}
   .total>strong{font-size:2.6rem}
   .stripes{height:26px}
   h1 span{font-size:.62em}
@@ -470,6 +473,10 @@ html[data-hide~=trends] #view[data-tab=today] .trends,html[data-hide~=activity] 
 html[data-hide~=meals] #view[data-tab=today] .meals,html[data-hide~=todos] #view[data-tab=today] .todos,html[data-hide~=also] #view[data-tab=today] .also{display:none!important}
 .chips.look{flex-wrap:wrap;overflow:visible;margin:0;padding:6px 0}
 .chips.look button{min-height:44px}
+/* tabs on the long phone screens */
+.parts{display:flex;gap:6px;margin:0 0 14px}
+.parts button{flex:1;min-width:0;min-height:44px;padding:0 6px}
+.parts button[aria-pressed=true]{background:var(--solid);color:var(--solid-ink)}
 .swatch{width:16px;height:16px;flex:none;border-radius:50%;box-shadow:0 0 0 1px var(--ring)}
 input[type=color]{width:64px;padding:4px;cursor:pointer}
 

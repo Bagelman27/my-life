@@ -17,12 +17,15 @@ function summaryLine() {
     const session = w.gymToday(week, DOW[new Date().getDay()]);
     parts.push(session ? (session.list.every(x => x.done) ? 'gym done' : 'gym day') : 'no gym today');
   }
-  const open = tasks().filter(t => !t.done), late = open.filter(t => t.due < d).length, now = open.filter(t => t.due === d).length;
-  if (late) parts.push(`${late} deadline${late === 1 ? '' : 's'} overdue`);
-  if (now) parts.push(`${now} deadline${now === 1 ? '' : 's'} due today`);
-  if (!late && !now && open.length) {
-    const days = daysUntil(open.map(t => t.due).sort()[0]);
-    parts.push(`next deadline in ${days} day${days === 1 ? '' : 's'}`);
+  // deadlines have their own "Due next" card, so they are only said here when that is hidden
+  if (look.hide.includes('due')) {
+    const open = tasks().filter(t => !t.done), late = open.filter(t => t.due < d).length, now = open.filter(t => t.due === d).length;
+    if (late) parts.push(`${late} deadline${late === 1 ? '' : 's'} overdue`);
+    if (now) parts.push(`${now} deadline${now === 1 ? '' : 's'} due today`);
+    if (!late && !now && open.length) {
+      const days = daysUntil(open.map(t => t.due).sort()[0]);
+      parts.push(`next deadline in ${days} day${days === 1 ? '' : 's'}`);
+    }
   }
   const text = parts.join(', ');
   return text ? `<p class="summary">${text[0].toUpperCase() + text.slice(1)}.</p>` : '';
@@ -46,7 +49,7 @@ function openQuick() {
     <div class="btns"><button data-newmeal="1">${meals.length ? 'Another meal' : 'Add a meal'}</button></div>
     <form data-form="weight" data-group="quick"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="Weight, kg" aria-label="Weight in kg"><button>Save</button></form>
     <form data-form="todo" data-group="quick"><input type="text" name="title" required placeholder="Something to do" aria-label="New to-do"><input type="hidden" name="due" value=""><button>Add</button></form>
-    <form data-form="study" data-group="quick"><input type="number" name="min" min="1" required placeholder="Study minutes" aria-label="Study minutes"><input type="hidden" name="note" value="Study"><button>Log</button></form>`;
+    <form data-form="study" data-group="quick"><input type="number" name="min" min="1" required placeholder="Study minutes" aria-label="Study minutes"><input type="hidden" name="note" value="Study"><button value="uni">Uni</button><button value="poker">Poker</button></form>`;
   sheet().showModal();
 }
 

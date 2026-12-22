@@ -171,7 +171,6 @@ function editSheet() {
   if (!box) {
     box = document.createElement('dialog');
     box.id = 'edit';
-    box.setAttribute('aria-label', 'Edit meal');
     document.body.append(box);
   }
   return box;
@@ -186,12 +185,29 @@ function openEdit(key) {
       <label>Ingredients<input type="text" name="items" maxlength="300" value="${esc(meal.items || '')}" placeholder="2 eggs, 100g rice"></label>
       ${MACROS.map(([id]) => `<label class="half">${labels[id]}<input class="macro" type="number" name="${id}" min="0" max="10000" step="any" inputmode="decimal" data-auto="1" value="${+meal[id] || ''}"></label>`).join('')}
       <button class="primary">Save changes</button></form>`;
+  editSheet().setAttribute('aria-label', 'Edit meal');
+  editSheet().showModal();
+}
+// ---- Edit a deadline, to-do or event ----
+const ITEM_KINDS = { school: 'deadline', todo: 'to-do', event: 'event' };
+function openItem(key) {
+  const item = get(key), kind = key.split('|')[0];
+  if (!item) return;
+  const box = (label, type, name, extra = '') => `<label>${label}<input type="${type}" name="${name}" ${extra} value="${esc(item[name] || '')}"></label>`;
+  const fields = box('Title', 'text', 'title', 'required')
+    + (kind === 'school' ? box('Module', 'text', 'course') + box('Due date', 'date', 'due', 'required')
+      : kind === 'todo' ? box('Due date, optional', 'date', 'due')
+      : box('Date', 'date', 'date', 'required') + box('Time, optional', 'time', 'time'));
+  editSheet().innerHTML = `<div class="sheet-head"><h2>Edit ${ITEM_KINDS[kind]}</h2><button type="button" class="icon" data-closeedit="1" aria-label="Close">${ic('close')}</button></div>
+    <form data-form="edititem" data-key="${esc(key)}">${fields}<button class="primary">Save changes</button></form>`;
+  editSheet().setAttribute('aria-label', 'Edit ' + ITEM_KINDS[kind]);
   editSheet().showModal();
 }
 document.addEventListener('click', e => {
   if (e.target.id === 'edit') return e.target.close();
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.editmeal) openEdit(t.dataset.editmeal);
+  else if (t.dataset.edititem) openItem(t.dataset.edititem);
   else if (t.dataset.closeedit) editSheet().close();
 });
 // app.js redraws the screen after this; this listener was added first.
@@ -206,5 +222,13 @@ document.addEventListener('submit', e => {
     if (key.startsWith('eaten|')) { addToDay(old.date, old, -1); addToDay(meal.date, meal, 1); }
     set(key, meal);
   }
+  editSheet().close();
+});
+// merged onto the old record, so "done" and anything else stays
+document.addEventListener('submit', e => {
+  const f = e.target;
+  if (f.dataset.form !== 'edititem') return;
+  const key = f.dataset.key, old = get(key), v = Object.fromEntries(new FormData(f));
+  if (old && v.title.trim()) set(key, { ...old, ...v, title: v.title.trim() });
   editSheet().close();
 });

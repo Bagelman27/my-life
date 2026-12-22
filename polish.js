@@ -40,11 +40,22 @@ document.addEventListener('click', e => {
   offerUndo(label ? label.replace(/^(Delete|Remove) (.*)$/, '$2 removed') : 'Cleared');
 }, true);
 
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-add],[data-eat],[data-planeat],[data-yesterday]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.add) {
+    const m = METRICS.find(x => x.id === d.add.split('|')[2]);
+    offerUndo(`+${d.n} ${m.unit} ${m.name.toLowerCase()}`);
+  } else offerUndo(d.yesterday ? 'Meals added' : `${get(d.eat || d.planeat).name} added`);
+}, true);
+
 // ---- Swipe a row: right to tick, left to remove ----
 let swipe = null;
 const TICKS = 'button[data-done],button[data-got]', REMOVES = 'button[data-del],button[data-unneed]';
 document.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'touch' || e.target.closest('button,input,select,a,label')) return;
+  const control = e.target.closest('button,input,select,a,label');
+  if (e.pointerType !== 'touch' || (control && !control.matches('.rowedit'))) return;
   const row = e.target.closest('#view .row');
   if (row && row.querySelector(`${TICKS},${REMOVES}`)) swipe = { row, x: e.clientX, y: e.clientY, dx: 0, sideways: false };
 });
@@ -62,13 +73,19 @@ document.addEventListener('pointermove', e => {
   swipe.row.classList.toggle('swipe-tick', swipe.dx > 80);
   swipe.row.classList.toggle('swipe-remove', swipe.dx < -80);
 });
+// The browser's own click after a sideways swipe must not open the editor.
+let swiped = false;
+document.addEventListener('click', e => { if (swiped && e.target.closest('.rowedit')) { e.preventDefault(); e.stopPropagation(); } }, true);
 function endSwipe(cancelled) {
   if (!swipe) return;
-  const { row, dx } = swipe;
+  const { row, dx, sideways } = swipe;
   swipe = null;
   row.style.transform = '';
   row.classList.remove('swipe-tick', 'swipe-remove');
-  if (cancelled || Math.abs(dx) <= 80) return;
+  if (!cancelled && Math.abs(dx) > 80) swipeAction(row, dx);
+  if (sideways) { swiped = true; setTimeout(() => { swiped = false; }, 300); }
+}
+function swipeAction(row, dx) {
   const button = row.querySelector(dx > 0 ? TICKS : REMOVES);
   if (dx > 0) offerUndo(button.classList.contains('on') ? 'Unticked' : 'Ticked off');
   button.click();

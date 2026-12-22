@@ -218,14 +218,15 @@ function alertsCard() {
   // with no sync, the backup file is the only other copy (u = 1 marks the starting links)
   if (!auth() && Object.values(db).some(r => r.v !== null && r.u > 1)) {
     const at = lastBackupDay(), since = at ? Math.round((fromIso(d) - fromIso(at)) / 86400000) : null;
-    if (since === null || since >= 14) rows.push(linkRow('settings', since === null ? 'Not backed up yet' : `Last backed up ${since} days ago`, ''));
+    if (since === null || since >= 14) rows.push(linkRow('settings', since === null ? 'Not backed up yet' : `Last backed up ${since} days ago`, '', 'Data'));
   }
   const soon = iso(addDays(new Date(), 3)), open = tasks().filter(t => !t.done);
   const late = open.filter(t => t.due < d).length, near = open.filter(t => t.due >= d && t.due <= soon).length;
-  if (late) rows.push(linkRow('school', plural(late, 'deadline') + ' overdue', ''));
-  if (near) rows.push(linkRow('school', plural(near, 'deadline') + ' due within 3 days', ''));
+  // deadlines, to-dos and drills have their own cards, so they are only repeated here when that card is hidden
+  if (late && look.hide.includes('due')) rows.push(linkRow('school', plural(late, 'deadline') + ' overdue', ''));
+  if (near && look.hide.includes('due')) rows.push(linkRow('school', plural(near, 'deadline') + ' due within 3 days', ''));
   const lateTodos = todos().filter(t => !t.done && t.due && t.due < d).length;
-  if (lateTodos) rows.push(linkRow('calendar', plural(lateTodos, 'to-do') + ' overdue', ''));
+  if (lateTodos && look.hide.includes('todos')) rows.push(linkRow('calendar', plural(lateTodos, 'to-do') + ' overdue', ''));
   const start = get('cfg|start'), week = programmeWeek(start, d);
   if (week >= 1 && week <= 24) {
     const monday = mondayOf(fromIso(start));
@@ -234,10 +235,10 @@ function alertsCard() {
     if (since >= 5) rows.push(linkRow('gym', done ? `No gym session logged for ${since} days` : 'No gym session logged yet', ''));
   }
   const drills = dueDrills().length;
-  if (drills) rows.push(linkRow('poker', plural(drills, 'poker drill') + ' due', ''));
+  if (drills && look.hide.includes('also')) rows.push(linkRow('poker', plural(drills, 'poker drill') + ' due', '', 'Drills'));
   const target = metric(METRICS.find(m => m.id === 'sleep')), nightsLogged = points('sleep', 7);
   const average = nightsLogged.reduce((s, p) => s + p.y, 0) / (nightsLogged.length || 1);
-  if (target.on && nightsLogged.length >= 3 && average < target.target * 0.9) rows.push(linkRow('health', `Sleep is averaging ${average.toFixed(1)} h this week`, ''));
+  if (target.on && nightsLogged.length >= 3 && average < target.target * 0.9) rows.push(linkRow('health', `Sleep is averaging ${average.toFixed(1)} h this week`, '', 'Log'));
   return rows.length ? card('Needs attention', rows.join(''), 'alerts') : '';
 }
 

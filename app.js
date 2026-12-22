@@ -51,6 +51,25 @@ const gym = () => { const w = $('#gym').contentWindow; return w && w.gymToday ? 
 const card = (title, body, cls = '') => `<section class="group ${cls}"><h2>${title}</h2><div class="panel">${body}</div></section>`;
 const empty = t => `<p class="muted">${t}</p>`;
 
+// On a phone the long screens show one group of cards at a time, chosen with tabs.
+// The choice is remembered on this device. The laptop shows every group.
+const PARTS = 'life:parts';
+function parts(view, groups) {
+  if (!phone.matches) return Object.values(groups).join('');
+  const names = Object.keys(groups), saved = readJSON(PARTS, {})[view], on = names.includes(saved) ? saved : names[0];
+  return `<div class="parts" role="group" aria-label="${view[0].toUpperCase() + view.slice(1)} sections">${names.map(n => `<button data-part="${view}|${n}" aria-pressed="${n === on}">${n}</button>`).join('')}</div>${groups[on]}`;
+}
+// A tab picks its group. A link with data-goto picks it before the other screen is drawn.
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-part],[data-goto]');
+  if (!t) return;
+  const [view, name] = (t.dataset.part || t.dataset.goto).split('|');
+  localStorage.setItem(PARTS, JSON.stringify({ ...readJSON(PARTS, {}), [view]: name }));
+  if (!t.dataset.part) return;
+  render();
+  document.querySelector(`[data-part="${view}|${name}"]`).focus({ preventScroll: true });
+});
+
 // ---- Health ----
 function metricRow(m, date) {
   const v = dayVal(date, m.id);
@@ -62,10 +81,12 @@ function metricRow(m, date) {
 }
 const checklist = date => `<div class="tiles">${metrics().map(m => metricRow(m, date)).join('')}</div>`;
 
+// Undone or deleted records stay in db with v: null, so they don't count.
+const logged = date => Object.keys(db).some(k => k.startsWith(`day|${date}|`) && db[k].v !== null);
 // Share of today's targets met, or null for a day with nothing logged.
 function dayShare(date) {
   const ms = metrics();
-  if (!ms.length || !Object.keys(db).some(k => k.startsWith(`day|${date}|`))) return null;
+  if (!ms.length || !logged(date)) return null;
   return ms.filter(m => met(m, date)).length / ms.length;
 }
 // Days in a row with at least half the targets met. One miss in any seven days is forgiven
@@ -115,7 +136,7 @@ function score(days) {
   let hit = 0, all = 0;
   for (let i = 0; i < days; i++) {
     const date = iso(addDays(new Date(), -i));
-    if (resting(date) || !Object.keys(db).some(k => k.startsWith(`day|${date}|`))) continue; // only days you logged anything, not rest days
+    if (resting(date) || !logged(date)) continue; // only days you logged anything, not rest days
     metrics().forEach(m => { all++; if (met(m, date)) hit++; });
   }
   return all ? Math.round(hit / all * 100) : null;
@@ -141,11 +162,13 @@ function jumpCard() {
 function healthView() {
   const weights = list('weight').map(w => ({ x: w.id, y: w.kg })).sort((a, b) => a.x.localeCompare(b.x));
   const s = score(7);
-  return `${dayBar()}<div class="grid">${card(viewDay() === today() ? 'Today' : nice(viewDay()), checklist(viewDay()), 'wide day')}
-    ${sleepCard()}${trendCard()}${progressCard()}${weeklyCard()}${baselineCard()}
-    ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg" value="${(get('weight|' + viewDay()) || {}).kg || ''}" aria-label="Weight in kg on ${nice(viewDay())}"><button class="primary">Save weight</button></form>`)}
-    ${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met. One missed day a week is forgiven, and rest or sick days are passed over.')}<div class="btns">${restButton(viewDay())}</div>${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
-    ${healthImportCard()}${jumpCard()}</div>`;
+  return `${dayBar()}<div class="grid">${parts('health', {
+    Log: `${card(viewDay() === today() ? 'Today' : nice(viewDay()), checklist(viewDay()), 'wide day')}
+    ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg" value="${(get('weight|' + viewDay()) || {}).kg || ''}" aria-label="Weight in kg on ${nice(viewDay())}"><button class="primary">Save weight</button></form>`)}${sleepCard()}`,
+    Trends: `${trendCard()}${progressCard()}${weeklyCard()}${baselineCard()}`,
+    More: `${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met. One missed day a week is forgiven, and rest or sick days are passed over.')}<div class="btns">${restButton(viewDay())}</div>${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
+    ${jumpCard()}${healthImportCard()}`
+  })}</div>`;
 }
 
 // ---- Gym on the Today screen ----
@@ -160,6 +183,15 @@ function gymCards(date) {
     : s ? card(esc(s.title), s.list.map(x => `<div class="row"><span class="grow ${x.done ? 'done' : ''}">${x.done ? '✓ ' : ''}${esc(x.name)}</span><span class="muted">${esc(x.rx)}</span></div>`).join('') + `<div class="btns"><button class="primary" data-opengym="${dow}">Log this session</button></div>`)
     : card('Gym', empty(dow === 'Wed' && week > 4 ? 'Game day. No gym session.' : 'No gym session today.'));
   return session + card('Nightly routine', night.map(n => `<div class="row"><span class="grow">${esc(n.name)} <span class="muted">${esc(n.rx)}</span></span>${n.skip ? '<span class="muted">skip</span>' : `<button class="tick ${n.done ? 'on' : ''}" data-night="${esc(n.id)}" aria-pressed="${n.done}" aria-label="${esc(n.name)}">${ic('check')}</button>`}</div>`).join(''));
+}
+
+// Every exercise in today's session done in the gym tracker ticks "Workout done".
+// Only while there is no record at all, so a tick you removed is never put back.
+function autoWorkout() {
+  const d = today(), key = `day|${d}|workout`, week = programmeWeek(get('cfg|start'), d), w = gym();
+  if (db[key] || !w || !(week >= 1 && week <= 24) || !metric(METRICS.find(m => m.id === 'workout')).on) return;
+  const s = w.gymToday(week, DOW[fromIso(d).getDay()]);
+  if (s && s.list.length && s.list.every(x => x.done)) set(key, 1);
 }
 
 // ---- Food ----
@@ -203,9 +235,13 @@ function minervaCard() {
     <p class="muted">${last ? 'Updated ' + new Date(last.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'No deadlines loaded yet.'}</p>`);
 }
 const tasks = () => list('school').concat(minervaTasks()).sort((a, b) => a.done - b.done || a.due.localeCompare(b.due));
+// The words of a row. With a key they are a button that opens the editor (autofill.js).
+const titleBox = (key, title, body, cls = '') => key
+  ? `<button type="button" class="rowedit grow ${cls}" data-edititem="${esc(key)}" aria-label="Edit ${esc(title)}">${body}</button>`
+  : `<span class="grow ${cls}">${body}</span>`;
 function taskRow(t) {
   const late = !t.done && t.due < today();
-  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button><span class="grow ${t.done ? 'struck' : ''}">${esc(shortTitle(t.title))}<br><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}${t.course ? ', ' + esc(t.course) : ''}</span></span>${t.minerva ? '' : `<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button>`}</div>`;
+  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button>${titleBox(t.minerva ? '' : t.key, t.title, `${esc(shortTitle(t.title))}<br><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.time ? ' ' + esc(t.time) : ''}${t.course ? ', ' + esc(t.course) : ''}</span>`, t.done ? 'struck' : '')}${t.minerva ? '' : `<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button>`}</div>`;
 }
 function links(group) {
   const rows = list('link').filter(l => l.group === group);
@@ -214,8 +250,9 @@ function links(group) {
 }
 function schoolView() {
   return `<div class="split school"><div class="main">${card('Assignments and deadlines', (groupedTasks(tasks()) || empty('Nothing due.') + startButton('school', 'Add a deadline'))
+    + (get('cfg|minerva') || get('cal|minerva') ? '' : linkRow('settings', 'Connect Minerva', '', 'Data'))
     + '<form data-form="school"><input type="text" name="title" required placeholder="What is due"><input type="text" name="course" placeholder="Module"><input type="date" name="due" aria-label="Due date, or end the title with a day"><button class="primary">Add</button></form>', 'deadlines')}${gradeCard()}</div>
-    <div class="rail">${focusCard('school')}${uniCard()}${minervaCard()}
+    <div class="rail">${focusCard('school')}${uniCard()}
     ${card('School sites', links('school'))}</div></div>`;
 }
 
@@ -227,12 +264,12 @@ function events(from, to) {
 }
 // Feed titles repeat the due date, which is shown separately.
 const shortTitle = s => String(s).replace(/\s+-\s+Due\b.*$/i, '');
-const eventRow = (e, withDate) => `<div class="row"><span class="muted">${withDate ? nice(e.date) + ' ' : ''}${esc(e.time || 'all day')}</span><span class="grow">${esc(shortTitle(e.title))}</span>${e.key ? `<button class="icon" data-del="${e.key}" aria-label="Delete ${esc(e.title)}">${ic('close')}</button>` : ''}</div>`;
+const eventRow = (e, withDate) => `<div class="row"><span class="muted">${withDate ? nice(e.date) + ' ' : ''}${esc(e.time || 'all day')}</span>${titleBox(e.key, e.title, esc(shortTitle(e.title)))}${e.key ? `<button class="icon" data-del="${e.key}" aria-label="Delete ${esc(e.title)}">${ic('close')}</button>` : ''}</div>`;
 let calMonth = today().slice(0, 7), calDay = today();
 const todos = () => list('todo').sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999'));
 function todoRow(t) {
   const late = !t.done && t.due && t.due < today();
-  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button><span class="grow ${t.done ? 'struck' : ''}">${esc(t.title)}</span>${t.due ? `<span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}</span>` : ''}<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button></div>`;
+  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button>${titleBox(t.key, t.title, esc(t.title), t.done ? 'struck' : '')}${t.due ? `<span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}</span>` : ''}<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button></div>`;
 }
 // Everything with a date between two days: events, unfinished deadlines and unfinished to-dos.
 function dated(from, to) {
@@ -256,22 +293,26 @@ function monthGrid() {
     <div class="cal">${grid}</div><p class="key"><i class="event"></i> Event <i class="due"></i> Deadline <i class="todo"></i> To-do</p>`;
 }
 function calendarView() {
-  const imp = get('cal|import'), upcoming = tasks().filter(t => !t.done).slice(0, 8);
+  const connected = calendarLinks().length || get('cal|import', { events: [] }).events.length, upcoming = tasks().filter(t => !t.done).slice(0, 8);
   const onDay = events(calDay, calDay).map(e => eventRow(e)).join('')
     + tasks().filter(t => t.due === calDay).map(taskRow).join('')
     + todos().filter(t => t.due === calDay).map(todoRow).join('');
   return `<div class="split month"><section class="group" aria-label="Month"><div class="panel">${monthGrid()}</div></section><div class="rail">
     ${card(nice(calDay), (onDay || empty('Nothing on this day.') + startButton('event', 'Add an event'))
+      + (connected ? '' : linkRow('settings', 'Connect a calendar', '', 'Data'))
       + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><button class="primary">Add event</button></form>`)}
     ${card('Deadlines', groupedTasks(upcoming) || empty('No deadlines. Add them under School.'))}
     ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.') + startButton('todo', 'Add a to-do'))
       + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional"><button class="primary">Add</button></form>'
-      + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}
-    ${card('Apple and other calendars', `<p class="muted">Add a public Apple calendar (webcal) or your Leeds timetable, one link at a time. Treat these links as private.</p>${linkList()}
-      <form data-form="apple"><input type="text" name="url" required placeholder="Paste a calendar link" aria-label="Calendar link"><button class="primary">Add link</button></form>
-      <p class="muted">Or load a calendar file (.ics). Loading a new one replaces the last.</p>
-      <label class="btn">Load calendar file<input type="file" accept=".ics,text/calendar" data-file="ics" hidden></label>
-      ${imp ? `<p class="muted">${esc(imp.note || `Loaded ${imp.events.length} events`)}. Last tried ${nice(imp.at)}.</p>` : ''}`)}</div></div>`;
+      + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}</div></div>`;
+}
+function calendarsCard() {
+  const imp = get('cal|import');
+  return card('Apple and other calendars', `<p class="muted">Add a public Apple calendar (webcal) or your Leeds timetable, one link at a time. Treat these links as private.</p>${linkList()}
+    <form data-form="apple"><input type="text" name="url" required placeholder="Paste a calendar link" aria-label="Calendar link"><button class="primary">Add link</button></form>
+    <p class="muted">Or load a calendar file (.ics). Loading a new one replaces the last.</p>
+    <label class="btn">Load calendar file<input type="file" accept=".ics,text/calendar" data-file="ics" hidden></label>
+    ${imp ? `<p class="muted">${esc(imp.note || `Loaded ${imp.events.length} events`)}. Last tried ${nice(imp.at)}.</p>` : ''}`);
 }
 
 // Calendars published by link (Apple, university timetable), one link per line.
@@ -322,7 +363,7 @@ function dueDrills() {
 }
 const cards = cs => cs.map(c => `<span class="${/[hd]$/.test(c) ? 'red' : ''}">${esc(c[0])}${{ s: '♠', h: '♥', d: '♦', c: '♣' }[c[1]] || ''}</span>`).join(' ');
 function drillCard() {
-  if (!pokerData()) return card('Drills', empty('Load your Poker Review summary to practise here.'), 'wide');
+  if (!pokerData()) return card('Drills', empty('Load your Poker Review summary to practise here.') + (phone.matches ? '<div class="btns"><button data-part="poker|Study">Go to Load summary</button></div>' : ''), 'wide');
   const due = dueDrills();
   if (!drill) drill = due[0] || null;
   if (!drill) return card('Drills', empty('Nothing due. Come back later.'), 'wide');
@@ -337,56 +378,66 @@ function pokerView() {
   const spots = p ? Object.entries(p.spots).map(([how, rows]) => card(`Costliest by ${esc(how.toLowerCase())}`, rows.slice(0, 5).map(r => `<div class="row"><span class="grow">${esc(r.name)} <span class="muted">${esc(r.count)} hands${r.few ? ', few' : ''}</span></span><span>${r.lost.toFixed(1)} bb</span></div>`).join('') || empty('Grade some hands in Poker Review first.'))).join('') : '';
   const log = list('study').sort((a, b) => b.date.localeCompare(a.date));
   const weekMin = log.filter(l => l.date > iso(addDays(new Date(), -7))).reduce((s, l) => s + l.min, 0);
-  return `<div class="grid">${card('Poker Review', `<a class="btn" href="pokerreview:open">Open Poker Review</a> <label class="btn">Load summary<input type="file" accept=".json" data-file="poker" hidden></label>
-      <p class="muted">The open button works on the laptop after the one-time setup.</p>${p ? `<p>${esc(p.graded)} graded hands · ${esc(p.mistakes)} mistakes<br><span class="muted">Summary made ${esc(p.made)}${p.lastSession ? ' · last hand played ' + esc(p.lastSession) : ''}</span></p>` : ''}`)}
-    ${reviewCard()}${drillCard()}
+  // the open button only works on the laptop
+  const review = card('Poker Review', `${phone.matches ? '' : '<a class="btn" href="pokerreview:open">Open Poker Review</a> '}<label class="btn">Load summary<input type="file" accept=".json" data-file="poker" hidden></label>
+      ${phone.matches ? '' : '<p class="muted">The open button works on the laptop after the one-time setup.</p>'}${p ? `<p>${esc(p.graded)} graded hands · ${esc(p.mistakes)} mistakes<br><span class="muted">Summary made ${esc(p.made)}${p.lastSession ? ' · last hand played ' + esc(p.lastSession) : ''}</span></p>` : ''}`);
+  return `<div class="grid">${parts('poker', {
+    Drills: `${drillCard()}
     ${p && p.worst.length ? card('Mistakes to revisit', p.worst.map(m => `<div class="row"><span class="grow">${cards(m.hero)} <span class="muted">${esc(m.pos)} · ${esc(m.street)} · ${esc(m.date)}</span></span><span>${m.lost.toFixed(1)} bb</span></div>`).join('')) : ''}
-    ${spots}
-    ${focusCard('poker')}
-    ${card('Study log', `<div class="big">${weekMin} min</div>${empty('In the last 7 days.')}${log.slice(0, 8).map(l => `<div class="row"><span class="muted">${nice(l.date)}</span><span class="grow">${l.min} min · ${esc(l.note)}</span><button class="icon" data-del="${l.key}" aria-label="Delete entry">${ic('close')}</button></div>`).join('')}
+    ${spots}`,
+    Results: `${reviewCard()}${sessionCards()}`,
+    Study: `${card('Study log', `<div class="big">${weekMin} min</div>${empty('In the last 7 days.')}${log.slice(0, 8).map(l => `<div class="row"><span class="muted">${nice(l.date)}</span><span class="grow">${l.min} min · ${esc(l.note)}</span><button class="icon" data-del="${l.key}" aria-label="Delete entry">${ic('close')}</button></div>`).join('')}
       <form data-form="study"><input type="number" name="min" min="1" required placeholder="min"><input type="text" name="note" placeholder="What you studied"><button class="primary">Log</button></form>`)}
-    ${card('Study tools', links('poker'))}${sessionCards()}</div>`;
+    ${focusCard('poker')}${card('Study tools', links('poker'))}${review}`
+  })}</div>`;
 }
 
 // ---- Today ----
 function daysUntil(date) { return Math.round((fromIso(date) - fromIso(today())) / 86400000); }
 function nextUp() {
-  const open = tasks().filter(t => !t.done).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
+  const all = tasks().filter(t => !t.done).sort((a, b) => a.due.localeCompare(b.due)), open = all.slice(0, 3);
   if (!open.length) return '';
+  const late = t => t.due < today(), more = all.filter(late).length - open.filter(late).length;
   return card('Due next', open.map(t => {
     const n = daysUntil(t.due);
     return `<div class="row"><span class="count ${n <= 3 ? 'soon' : ''}">${Math.abs(n)}<small>${n < 0 ? 'days late' : n === 1 ? 'day' : 'days'}</small></span>
-      <span class="grow"><span class="title">${esc(shortTitle(t.title))}</span><span class="muted">${nice(t.due)}${t.time ? ' at ' + esc(t.time) : ''}</span></span>
+      ${titleBox(t.minerva ? '' : t.key, t.title, `<span class="title">${esc(shortTitle(t.title))}</span><span class="muted">${nice(t.due)}${t.time ? ' at ' + esc(t.time) : ''}</span>`)}
       <button class="tick" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button></div>`;
-  }).join(''), 'due');
+  }).join('') + (more > 0 ? linkRow('school', `${more} more overdue`, '') : ''), 'due');
 }
-const linkRow = (id, label, detail) => `<a class="row area-${id}" href="#${id}">${ic(id)}<span class="grow">${label}</span><span class="muted">${detail}</span>${ic('right')}</a>`;
+// part: which tab to open on the other screen (phones)
+const linkRow = (id, label, detail, part) => `<a class="row area-${id}" href="#${id}"${part ? ` data-goto="${id}|${part}"` : ''}>${ic(id)}<span class="grow">${label}</span><span class="muted">${detail}</span>${ic('right')}</a>`;
 const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
 function todayView() {
   const d = today(), day = viewDay(), ev = events(d, d), open = todos().filter(t => !t.done);
   return `${dayBar()}${day === d ? summaryLine() : ''}${phone.matches ? phoneHero(day) : hero(day)}${day === d ? bestsCard() : ''}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
     <div>${todaysMeals()}${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
     ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
-    ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
+    ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
     <div>${phone.matches ? phoneLog(day) : card('Health', checklist(day), 'day')}</div>
     <div>${gymCards(day)}</div></div>`;
 }
 function moreView() {
   const s = score(7);
   return `<div class="grid">${card('Everything else', linkRow('health', 'Health', s === null ? 'No entries yet' : s + '% this week')
-    + linkRow('food', 'Food', toBuy() + ' to buy') + linkRow('poker', 'Poker study', dueDrills().length + ' drills due')
+    + linkRow('food', 'Food', toBuy() + ' to buy') + linkRow('poker', 'Poker study', dueDrills().length + ' drills due', 'Drills')
     + linkRow('settings', 'Settings', auth() ? 'Sync on' : 'Sync off'))}</div>`;
 }
 
 // ---- Settings ----
 function settingsView() {
   const c = config(), a = auth();
-  return `<div class="grid">${lookCard()}${card('Jump block', `<form data-form="start"><label>Week 1 starts <input type="date" name="start" required value="${esc(get('cfg|start', ''))}"></label><button class="primary">Save</button></form>`)}
-    ${card('Daily targets', METRICS.map(metric).map(m => `<div class="row"><span class="grow">${m.name}</span>${m.check ? '' : `<input type="number" min="0" step="any" data-target="${m.id}" value="${m.target}" aria-label="${m.name} target"> ${m.unit}`}<button class="tick ${m.on ? 'on' : ''}" data-toggle="${m.id}" aria-pressed="${m.on}" aria-label="Track ${m.name}">${m.on ? 'On' : 'Off'}</button></div>`).join(''))}
-    ${card('Sync between iPhone and laptop', `${a ? `<p>Signed in as ${esc(a.email)}.</p><div class="btns"><button class="primary" data-sync="1">Sync now</button><button data-signout="1">Sign out</button></div>`
+  return `<div class="grid">${parts('settings', {
+    Look: lookCard(),
+    Targets: `${card('Daily targets', METRICS.map(metric).map(m => `<div class="row"><span class="grow">${m.name}</span>${m.check ? '' : `<input type="number" min="0" step="any" data-target="${m.id}" value="${m.target}" aria-label="${m.name} target"> ${m.unit}`}<button class="tick ${m.on ? 'on' : ''}" data-toggle="${m.id}" aria-pressed="${m.on}" aria-label="Track ${m.name}">${m.on ? 'On' : 'Off'}</button></div>`).join(''))}
+    ${card('Jump block', `<form data-form="start"><label>Week 1 starts <input type="date" name="start" required value="${esc(get('cfg|start', ''))}"></label><button class="primary">Save</button></form>`)}
+    ${card('Reminders', empty('Set one or two daily alerts in the iPhone Reminders app, for example 13:00 “Log food and water” and 21:30 “Nightly routine”.'))}`,
+    Data: `${card('Sync between iPhone and laptop', `${a ? `<p>Signed in as ${esc(a.email)}.</p><div class="btns"><button class="primary" data-sync="1">Sync now</button><button data-signout="1">Sign out</button></div>`
       : `<p class="muted">Follow SETUP.md, then fill these in on each device.</p><form data-form="signin"><input type="url" name="url" required placeholder="Supabase project URL" value="${esc(c.url)}"><input type="text" name="key" required placeholder="Publishable (anon) key" value="${esc(c.key)}"><input type="email" name="email" required placeholder="Email" autocomplete="username"><input type="password" name="password" required placeholder="Password" autocomplete="current-password"><button class="primary">Sign in and sync</button></form>`}`)}
+    ${minervaCard()}${calendarsCard()}
     ${card('Backup', `<p class="muted">Everything in one file, including gym logs.</p><div class="btns"><button data-backup="1">Save backup</button><label class="btn">Load private gym settings<input type="file" accept=".json" data-file="private" hidden></label><label class="btn">Restore dashboard backup<input type="file" accept=".json" data-file="backup" hidden></label><label class="btn">Import old jump tracker backup<input type="file" accept=".json" data-file="gym" hidden></label></div><p class="muted">Last backup: ${esc(localStorage.getItem('life:lastBackup') || 'never')}</p>`)}
-    ${badgeCard()}${card('Reminders', empty('Set one or two daily alerts in the iPhone Reminders app, for example 13:00 “Log food and water” and 21:30 “Nightly routine”.'))}</div>`;
+    ${badgeCard()}`
+  })}</div>`;
 }
 
 // Half-typed forms are kept on this device (never passwords), so leaving the app loses nothing.
@@ -441,9 +492,15 @@ function refresh() {
   document.querySelectorAll('#view details:not(.fold) > summary').forEach(s => { if (open.includes(s.textContent)) s.parentElement.open = true; });
   pasted.forEach(([id, value]) => { const box = document.getElementById(id); if (box) box.value = value; });
 }
+// Sideways chips and scrolling lists, named by their card so a redraw can find them again.
+const scrollers = () => [...document.querySelectorAll('#view .chips, #view .scroll')].map(el => {
+  const group = el.closest('.group'), mine = group ? [...group.querySelectorAll('.chips, .scroll')] : [el];
+  return { el, name: `${group ? group.querySelector('h2').textContent : ''}|${mine.indexOf(el)}` };
+});
 let shownDay = today();
 function render() {
   shownDay = today();
+  autoWorkout();
   if (tab !== 'gym' && !VIEWS[tab]) tab = 'today';
   const current = PHONE_TABS.includes(tab) ? tab : 'more';
   const late = tasks().filter(t => !t.done && t.due < today()).length;
@@ -458,8 +515,12 @@ function render() {
   $('#gym').hidden = tab !== 'gym';
   $('#fab').hidden = tab === 'gym';
   $('#view').hidden = tab === 'gym';
+  const kept = $('#view').dataset.tab === tab && new Map(scrollers().map(s => [s.name, [s.el.scrollLeft, s.el.scrollTop]]));
   $('#view').dataset.tab = tab;
-  if (tab !== 'gym') { $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); foldForms(); }
+  if (tab !== 'gym') {
+    $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); foldForms();
+    if (kept) scrollers().forEach(s => { if (kept.has(s.name)) [s.el.scrollLeft, s.el.scrollTop] = kept.get(s.name); });
+  }
   else showCurrentWeek();
   celebrate();
   updateBadge();
@@ -638,7 +699,11 @@ document.addEventListener('submit', async e => {
   else if (kind === 'school') set('school|' + newId(), { title: v.title, course: v.course, due: v.due, done: false });
   else if (kind === 'event') set('event|' + newId(), { title: v.title, date: v.date, time: v.time });
   else if (kind === 'todo') set('todo|' + newId(), { title: v.title, due: v.due, done: false });
-  else if (kind === 'study') set('study|' + newId(), { date: today(), min: +v.min, note: v.note });
+  else if (kind === 'study') {
+    // quick add has a Uni button; everything else is poker study
+    if (e.submitter && e.submitter.value === 'uni') set('uni|' + newId(), { date: today(), min: +v.min });
+    else set('study|' + newId(), { date: today(), min: +v.min, note: v.note });
+  }
   else if (kind === 'focus') focusStart(v);
   else if (kind === 'module') { if (v.name.trim()) set('module|' + newId(), { name: v.name.trim(), parts: [] }); }
   else if (kind === 'part') addPart(f.dataset.group, v);
@@ -661,7 +726,7 @@ window.addEventListener('hashchange', () => {
   else go();
 });
 window.addEventListener('storage', e => {
-  if (e.key === GYM_KEY && captureGym()) onChange();
+  if (e.key === GYM_KEY) { if (captureGym()) onChange(); autoWorkout(); }
   // the app open in a second tab: take its changes, or the next save here would wipe them
   if (e.key === DB_KEY && e.newValue && merge(JSON.parse(e.newValue)) && !typing()) refresh();
 });
