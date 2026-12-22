@@ -645,9 +645,8 @@ function render() {
     const here = id === 'more' ? current === 'more' : id === tab;
     return `<button class="${cls}" data-tab="${id}" ${here ? 'aria-current="page"' : ''}>${ic(id)}${name}${id === 'school' && late ? `<b class="badge" aria-label="${late} overdue">${late}</b>` : ''}</button>`;
   });
-  // quick add: in the middle of the phone's bar, at the end of the laptop's
-  buttons.splice(phone.matches ? TABS.findIndex(t => t[0] === 'school') : buttons.length, 0,
-    `<button class="navadd" data-openquick="1" aria-label="Quick add">${ic('plus')}</button>`);
+  // quick add: floats at the bottom right on a phone, at the end of the bar on a laptop
+  buttons.push(`<button class="navadd" data-openquick="1" aria-label="Quick add">${ic('plus')}</button>`);
   $('#nav').innerHTML = buttons.join('');
   if (tab === 'today') $('#title').innerHTML = `Today <span>${fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
   else $('#title').textContent = tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];

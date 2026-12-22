@@ -39,7 +39,7 @@ header:has(#focuspill:not([hidden])) #status{display:block;flex:1 1 0;min-width:
 @media (min-width:800px){.group.focus{scroll-margin-top:90px}}
 
 /* tab bar: translucent, content scrolls beneath */
-#nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr)) 46px repeat(3,minmax(max-content,1fr));padding:6px 6px max(6px,env(safe-area-inset-bottom));background:var(--bar);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-top:1px solid var(--line)}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(max-content,1fr));padding:6px 6px max(6px,env(safe-area-inset-bottom));background:var(--bar);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-top:1px solid var(--line)}
 #nav button{flex-direction:column;gap:2px;min-height:48px;padding:2px 0;background:none;color:var(--muted);font-size:.68rem;font-weight:600;border-radius:12px}
 #nav button svg{width:25px;height:25px}
 #nav button[aria-current=page]{color:var(--ink)}
@@ -385,6 +385,10 @@ button.gymrow>.grow{flex:1;min-width:0}
 @media (max-width:799px){
   #nav{left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));padding:5px;border:1px solid var(--line);border-radius:22px}
   #nav button[aria-current=page]{background:var(--solid);color:var(--solid-ink);border-radius:16px}
+  /* quick add floats above the bar; not in Gym, where the set ticks and rest timer are */
+  #nav button.navadd{position:absolute;right:4px;bottom:calc(100% + 12px);width:54px;height:54px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+  #nav:has([data-tab=gym][aria-current=page]) .navadd{display:none}
+  #view{padding-bottom:64px}
   #nav button[aria-current=page]::after{display:none}
   #view{display:flex;flex-direction:column}
   h1 span{font-size:.62em}
