@@ -809,15 +809,20 @@ function exHTML(w, k, ex) {
   return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}" data-id="${esc(ex.id)}">${head}${menu}${rest}${sub}${hintHTML}<div class="sets">${rows}</div>${plates}${hist}</section>`;
 }
 
+// the "+x cm since week 0" lines under a retest card
+function testDeltas(id) {
+  if (id === 'w0') return '';
+  return ['standing', 'approach'].map(f => {
+    const a = parseFloat(state.tests.w0[f]), b = parseFloat((state.tests[id] || {})[f]);
+    return !isNaN(a) && !isNaN(b) ? `<p class="sub">${f === 'standing' ? 'Standing' : 'Approach'}: <span class="delta">${b - a >= 0 ? '+' : ''}${(b - a).toFixed(1)} cm</span> since week 0</p>` : '';
+  }).join('');
+}
+
 function testsHTML() {
   const F = [['squat', 'Squat 1RM (kg)'], ['clean', 'Power clean 1RM (kg)'], ['bench', 'Bench 1RM (kg)'], ['standing', 'Standing vertical (cm)'], ['approach', 'Approach vertical (cm)']];
   const cards = [['w0', 'Week 0'], ['w12', 'After week 12'], ['w24', 'After week 24']].map(([id, label]) => {
     const t = state.tests[id] || {};
-    const d = id !== 'w0' ? ['standing', 'approach'].map(f => {
-      const a = parseFloat(state.tests.w0[f]), b = parseFloat(t[f]);
-      return !isNaN(a) && !isNaN(b) ? `<p class="sub">${f === 'standing' ? 'Standing' : 'Approach'}: <span class="delta">${b - a >= 0 ? '+' : ''}${(b - a).toFixed(1)} cm</span> since week 0</p>` : '';
-    }).join('') : '';
-    return `<section class="tcard"><h3>${label}</h3><div class="tfields">${F.map(([f, l]) => `<label>${l}<input inputmode="decimal" data-test="${id}.${f}" value="${esc(t[f])}"></label>`).join('')}</div>${d}</section>`;
+    return `<section class="tcard"><h3>${label}</h3><div class="tfields">${F.map(([f, l]) => `<label>${l}<input inputmode="decimal" data-test="${id}.${f}" value="${esc(t[f])}"></label>`).join('')}</div><div data-deltas="${id}">${testDeltas(id)}</div></section>`;
   }).join('');
   return `<h2 class="stitle cond">Tests</h2><p class="intro">Test in week 0, then retest after weeks 12 and 24. Your 1RMs set the percentage loads. Without a test, they’re estimated from your logged sets, and they rise automatically as your logged lifts get heavier.</p>${cards}`;
 }
@@ -1284,11 +1289,11 @@ app.addEventListener('change', e => {
     state.custom.restAll = +e.target.value; save();
     app.querySelectorAll('select[data-restfor] option[value=""]').forEach(o => { o.textContent = `Default (${restTime(restAll())})`; });
   }
-  if (e.target.dataset.test) setTimeout(() => { // after focus has moved on, so the next box keeps the keyboard
-    const at = document.activeElement.dataset.test;
-    render();
-    if (at) document.querySelector(`[data-test="${at}"]`).focus();
-  });
+  if (e.target.dataset.test) { // no render(): replacing the page here can swallow the next tap
+    app.querySelectorAll('[data-deltas]').forEach(el => { el.innerHTML = testDeltas(el.dataset.deltas); });
+    const out = app.querySelector('.export textarea');
+    if (out) out.value = csv();
+  }
   if (e.target.id === 'restore-file' && e.target.files[0]) {
     const reader = new FileReader();
     reader.onload = () => {

@@ -168,7 +168,7 @@ function healthView() {
     Log: `${card(viewDay() === today() ? 'Today' : nice(viewDay()), checklist(viewDay()), 'wide day')}
     ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg" value="${(get('weight|' + viewDay()) || {}).kg || ''}" aria-label="Weight in kg on ${nice(viewDay())}"><button class="primary">Save weight</button></form>`)}${sleepCard()}`,
     Trends: `${weekCard(false)}${trendCard()}${phone.matches ? activityCard() : ''}${progressCard()}${weeklyCard()}${baselineCard()}`,
-    More: `${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met. One missed day a week is forgiven, and rest or sick days are passed over.')}<div class="btns">${restButton(viewDay())}</div>${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
+    More: `${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met. One missed day a week is forgiven, and rest or sick days are passed over.')}<div class="btns">${restButton(viewDay())}</div>${heatmap()}${empty('Last 12 weeks. Stronger colour means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
     ${jumpCard()}${healthImportCard()}`
   })}</div>`;
 }
@@ -372,8 +372,9 @@ document.addEventListener('click', async e => {
   render();
 });
 // Raise when parseICS keeps more about an event, so saved linked calendars are fetched again (2: end and place,
-// 3: every day of an all-day event, and time zones; 4: this app's own reminders left out).
-const ICS_FORMAT = 4;
+// 3: every day of an all-day event, and time zones; 4: this app's own reminders left out;
+// 5: monthly and yearly rules such as the second Tuesday).
+const ICS_FORMAT = 5;
 async function refreshLinked(force) {
   const links = calendarLinks(), last = get('cal|import', { events: [] });
   if (!links.length || !auth() || !navigator.onLine || (!force && last.f === ICS_FORMAT && Date.now() - (last.synced || 0) < 6 * 3600000)) return;
@@ -489,8 +490,8 @@ function dueRow(t) {
 function nextCard(day, g) {
   const d = today();
   if (day !== d) return card('Gym', gymRow(g), 'nextup');
-  // ended events are hidden by tickEvents, as is anything after the third
-  const ev = events(d, d), next = iso(addDays(new Date(), 1)), first = events(next, next).find(e => e.time);
+  // ended events are hidden by tickEvents, as is anything after the third; timed ones first, so all-day ones never push out a class
+  const ev = events(d, d).sort((a, b) => !a.time - !b.time), next = iso(addDays(new Date(), 1)), first = events(next, next).find(e => e.time);
   const all = look.hide.includes('due') ? [] : tasks().filter(t => !t.done).sort((a, b) => a.due.localeCompare(b.due)), open = all.slice(0, 3);
   const late = t => t.due < d, more = all.filter(late).length - open.filter(late).length;
   return card('Next', ev.map(e => eventRow(e, true, ' ev')).join('')

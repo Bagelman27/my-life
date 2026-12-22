@@ -318,7 +318,7 @@ function backupSummary(records) {
   return `${lines.join('\n') || 'Settings and links only'}\n${plural(keys.length, 'record')} in all${newest > 1 ? `, newest from ${nice(iso(new Date(newest)))}` : ''}.`;
 }
 
-// ---- Calendar file (.ics): single events plus simple daily, weekly, monthly and yearly repeats ----
+// ---- Calendar file (.ics): single events plus daily, weekly, monthly and yearly repeats ----
 // A time given with TZID (or Z) is clock time in that zone. Unknown names, such as Outlook's, are read as local.
 const zones = Object.create(null);
 function zoneClock(zone) {
@@ -389,7 +389,7 @@ function parseICS(text, from, to, everyDay, ours) {
     const lasts = !timed ? 0 : e.end ? fromZone(e.end) - fromZone(e.start) : e.lasts || 0;
     const length = timed || !everyDay ? 1 : Math.max(1, Math.min(366, e.end ? Math.round((e.end.date - first) / 86400000) : Math.ceil((e.lasts || 0) / 86400000)));
     const early = iso(addDays(fromIso(from), -length - 1)), late = iso(addDays(fromIso(to), 1)); // a zone can move the day by one
-    const until = r && r.UNTIL ? iso(fromZone(when(r.UNTIL))) : '', after = until && iso(addDays(fromIso(until), 1));
+    const last = r && r.UNTIL && when(r.UNTIL), until = last ? iso(fromZone(last)) : '', after = until && iso(addDays(fromIso(until), 1));
     const stop = after && after < late ? after : late;
     // d: the day an occurrence starts, on the event's own calendar
     function add(d) {
@@ -404,12 +404,39 @@ function parseICS(text, from, to, everyDay, ours) {
       }
     }
     if (r && ['MONTHLY', 'YEARLY'].includes(r.FREQ)) {
-      // shortcut: same day of the month only, "second Tuesday" style rules are not handled
-      const step = (r.FREQ === 'YEARLY' ? 12 : 1) * (+r.INTERVAL || 1);
+      // Without BYDAY or BYMONTHDAY it is the same day of the month, so months without a 31st, say, are skipped.
+      // Parts that cannot be read are ignored.
+      const yearly = r.FREQ === 'YEARLY', every = Math.max(1, Math.floor(+r.INTERVAL) || 1);
+      const numbers = (value, max) => String(value || '').split(',').map(Number).filter(n => Number.isInteger(n) && n && Math.abs(n) <= max);
+      const byMonth = [...new Set(numbers(r.BYMONTH, 12).filter(n => n > 0))].sort((a, b) => a - b);
+      const byDate = numbers(r.BYMONTHDAY, 31), positions = numbers(r.BYSETPOS, 366);
+      const byDay = String(r.BYDAY || '').split(',').map(t => t.match(/^([+-]?\d\d?)?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean)
+        .map(m => ({ nth: +m[1] || 0, day: ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(m[2]) }));
+      const plain = !byDate.length && !byDay.length;
+      // the days of one month that fit the rule, in order
+      const inMonth = (y, m) => {
+        const size = new Date(y, m + 1, 0).getDate(), days = [];
+        for (let n = 1; n <= size; n++) {
+          const d = new Date(y, m, n);
+          if (plain ? n === first.getDate()
+            : (!byDate.length || byDate.some(x => x === n || x === n - size - 1))
+              && (!byDay.length || byDay.some(x => x.day === d.getDay() && (!x.nth || x.nth === Math.ceil(n / 7) || x.nth === -Math.ceil((size - n + 1) / 7))))) days.push(d);
+        }
+        return days;
+      };
       for (let i = 0, count = 0; i < 1200; i++) {
-        const d = new Date(first.getFullYear(), first.getMonth() + i * step, first.getDate());
-        if (iso(d) > stop || (r.COUNT && count >= +r.COUNT)) break;
-        if (d.getDate() === first.getDate()) { count++; add(d); } // skips months without a 31st, say
+        const period = new Date(first.getFullYear() + (yearly ? i * every : 0), yearly ? 0 : first.getMonth() + i * every, 1);
+        if (!(iso(period) <= stop) || (r.COUNT && count >= +r.COUNT)) break; // also ends on an impossible date
+        const months = yearly ? (byMonth.length ? byMonth : [first.getMonth() + 1]).map(m => m - 1)
+          : !byMonth.length || byMonth.includes(period.getMonth() + 1) ? [period.getMonth()] : [];
+        let days = months.flatMap(m => inMonth(period.getFullYear(), m));
+        // BYSETPOS picks from the whole month (or year): 2 is the second, -1 the last
+        if (positions.length && !plain) days = days.filter((d, k) => positions.some(p => p === k + 1 || p === k - days.length));
+        for (const d of days) {
+          if (iso(d) < iso(first)) continue;
+          if (iso(d) > stop || (r.COUNT && count >= +r.COUNT)) break;
+          count++; add(d);
+        }
       }
       return;
     }
@@ -428,7 +455,7 @@ function parseICS(text, from, to, everyDay, ours) {
   }
   return out.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 }
-// Self-check, run parseICSCheck() in the console: true when end times and places are still read.
+// Self-check, run parseICSCheck() in the console: true when end times, places and monthly or yearly rules are still read.
 function parseICSCheck() {
   const ev = (...lines) => ['BEGIN:VEVENT', ...lines, 'END:VEVENT'];
   const got = parseICS([
@@ -437,7 +464,18 @@ function parseICSCheck() {
     ...ev('SUMMARY:c', 'DTSTART:20260107T140000', 'DTEND:20260107T150000', 'LOCATION:Lab', 'RRULE:FREQ=WEEKLY;COUNT=2'),
     ...ev('SUMMARY:d', 'DTSTART:20260120T230000', 'DTEND:20260121T010000')
   ].join('\r\n'), '2026-01-01', '2026-01-31');
-  return JSON.stringify(got.map(e => [e.title, e.date, e.time, e.end || '', e.place || ''])) === JSON.stringify([
+  const rule = (title, start, text) => ev(`SUMMARY:${title}`, `DTSTART;VALUE=DATE:${start}`, `RRULE:${text}`);
+  const repeats = parseICS([
+    ...rule('2nd Tue', '20260113', 'FREQ=MONTHLY;BYDAY=2TU;COUNT=3'),
+    ...rule('last Fri', '20260130', 'FREQ=MONTHLY;BYDAY=-1FR;COUNT=2'),
+    ...rule('last weekday', '20260130', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=3'),
+    ...rule('month end', '20260131', 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3'),
+    ...rule('clocks', '20250330', 'FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU')
+  ].join('\r\n'), '2026-01-01', '2026-03-31');
+  const dates = title => repeats.filter(e => e.title === title).map(e => e.date.slice(5)).join(' ');
+  const rules = [['2nd Tue', '01-13 02-10 03-10'], ['last Fri', '01-30 02-27'], ['last weekday', '01-30 02-27 03-31'],
+    ['month end', '01-31 02-28 03-31'], ['clocks', '03-29']].every(([title, want]) => dates(title) === want);
+  return rules && JSON.stringify(got.map(e => [e.title, e.date, e.time, e.end || '', e.place || ''])) === JSON.stringify([
     ['a', '2026-01-05', '10:00', '12:00', 'Room 1, Block; A Leeds'], ['b', '2026-01-06', '09:00', '10:30', ''],
     ['c', '2026-01-07', '14:00', '15:00', 'Lab'], ['c', '2026-01-14', '14:00', '15:00', 'Lab'], ['d', '2026-01-20', '23:00', '', '']]);
 }
