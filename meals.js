@@ -144,7 +144,7 @@ async function addPlan(text) {
     added++;
   });
   render();
-  status(`${added} meals added${guessed ? `, ${guessed} with estimated figures` : ''}${late ? `, ${late} beyond this week left out` : ''}`);
+  status(`${plural(added, 'meal')} added${guessed ? `, ${guessed} with estimated figures` : ''}${late ? `, ${late} beyond this week left out` : ''}`, true);
 }
 
 // Returns how many items were put on the shopping list.
@@ -167,15 +167,15 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   let message = '';
   if (d.planpaste) return void addPlan($('#plan-text').value);
-  if (d.planprompt) return void navigator.clipboard.writeText(planPrompt()).then(() => status('Request copied. Paste it into your AI.'), () => status('Could not copy. Allow the clipboard and try again.'));
+  if (d.planprompt) return void navigator.clipboard.writeText(planPrompt()).then(() => status('Request copied. Paste it into your AI.', true), () => status('Could not copy. Allow the clipboard and try again.'));
   if (d.eat) { const meal = get(d.eat); eat(meal, viewDay()); message = `${meal.name} added to ${nice(viewDay())}`; }
   else if (d.uneat) uneat(d.uneat);
   else if (d.planeat) { const p = get(d.planeat); if (!p.eaten) set(d.planeat, { ...p, eaten: eat(p, p.date) }); }
   else if (d.pday) planDay = d.pday;
-  else if (d.weekshop) { const n = shopForWeek(); message = n ? `${n} items added to the shopping list` : 'Already on the shopping list'; }
+  else if (d.weekshop) { const n = shopForWeek(); message = n ? `${plural(n, 'item')} added to the shopping list` : 'Already on the shopping list'; }
   else return;
   render();
-  if (message) status(message);
+  if (message) status(message, true);
 });
 
 // app.js redraws the screen after this; these listeners were added first, so the data is saved by then.

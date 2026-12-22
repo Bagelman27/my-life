@@ -23,16 +23,31 @@ svg.ic.solid{fill:currentColor}
 #page{max-width:1080px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:6px 2px 14px}
 h1{margin:0;font:700 2.15rem/1.05 var(--display);letter-spacing:-.01em;text-wrap:balance}
-#status{color:var(--muted);font-size:.78rem;text-align:right;flex:none;max-width:42%}
+#status{color:var(--muted);font-size:.78rem;text-align:right;flex:none;max-width:42%;margin-left:auto}
+#findbtn{flex:none;align-self:center;width:44px;height:44px;min-height:44px;margin:-6px 0;padding:0;border-radius:50%;background:none;color:var(--ink)}
+#findbtn svg{width:22px;height:22px}
+/* on a phone the status text gives way: two lines at most */
+@media (max-width:799px){#status{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}
+/* running focus timer: the status text gives way to it first */
+#focuspill{flex:none;align-self:center;min-height:36px;padding:0 10px;border:0;border-radius:999px;background:var(--fill);color:var(--ink);font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+header:has(#focuspill:not([hidden])){gap:8px}
+header:has(#focuspill:not([hidden])) #status{display:block;flex:1 1 0;min-width:0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* on the narrowest phones the date makes room, so the title and countdown fit */
+@media (max-width:360px){header:has(#focuspill:not([hidden])) h1 span{display:none}
+  header:has(#focuspill:not([hidden])){gap:6px}header:has(#focuspill:not([hidden])) h1{font-size:1.45rem}#focuspill{padding:0 8px}}
+.group.focus{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 12px)}
+@media (min-width:800px){.group.focus{scroll-margin-top:90px}}
 
 /* tab bar: translucent, content scrolls beneath */
-#nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px max(6px,env(safe-area-inset-bottom));background:var(--bar);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-top:1px solid var(--line)}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr)) 46px repeat(3,minmax(max-content,1fr));padding:6px 6px max(6px,env(safe-area-inset-bottom));background:var(--bar);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-top:1px solid var(--line)}
 #nav button{flex-direction:column;gap:2px;min-height:48px;padding:2px 0;background:none;color:var(--muted);font-size:.68rem;font-weight:600;border-radius:12px}
 #nav button svg{width:25px;height:25px}
 #nav button[aria-current=page]{color:var(--ink)}
 #nav button[aria-current=page] svg{stroke-width:2.4}
 #nav button[aria-current=page]::after{content:"";width:18px;height:3px;border-radius:3px;background:var(--accent)}
 #nav .side{display:none}
+#nav button.navadd{align-self:center;justify-self:center;justify-content:center;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:var(--lime);color:var(--on-good)}
+#nav button.navadd svg{display:block;width:26px;height:26px}
 
 /* controls respond on press */
 button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:600 .92rem system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer;touch-action:manipulation;transition:transform .25s var(--ease),background-color .2s var(--ease)}
@@ -57,6 +72,14 @@ form input[type=text],form input[type=url],form input[type=email],form input[typ
 .row:last-child{border-bottom:0}
 .row>.grow{flex:1;min-width:0;overflow-wrap:anywhere}
 .muted{color:var(--muted);font-size:.86rem}
+/* event rows: times stay on one line, place and countdown sit under the title */
+.row>.when{flex:none;white-space:nowrap}
+.place,.next{display:block}
+.next{color:var(--ink);font-size:.8rem;font-weight:600}
+.next:empty{display:none}
+.row.over,.row.over .rowedit{color:var(--muted)}
+.tomorrow{margin:0;padding:10px 0;overflow-wrap:anywhere}
+.row:has(+.tomorrow[hidden]){border-bottom:0}
 .done{color:var(--good);font-weight:600}
 .struck{text-decoration:line-through;color:var(--muted)}
 .late{color:var(--bad);font-weight:700;font-size:.86rem}
@@ -223,8 +246,6 @@ a.row.area-calendar>svg:first-child{color:var(--area-calendar)}
 
 /* ===== Phone: one column, thumb-sized where it matters, forms folded away ===== */
 @media (max-width:799px){
-  .cols{display:flex;flex-direction:column}
-  .cols>div{display:contents}
   header{margin:2px 2px 10px}
   h1{font-size:1.65rem;white-space:nowrap;flex:none}
   #status{flex:1;max-width:none;min-width:0}
@@ -299,17 +320,31 @@ i.todo{background:var(--accent-soft)}
 .trio p{margin:0 0 4px;font-size:.8rem}
 .trio p strong{display:block;font-size:1.15rem;font-weight:500}
 .trio small{font-size:.72rem;color:var(--muted)}
-.log .row{flex-wrap:wrap}
-.log .dot{font-size:1.1rem;display:flex}
-.log button.go{width:40px;min-height:40px;padding:0;flex:none}
-.log button.go.on{background:var(--good);color:var(--on-good)}
-.log button.go[data-check]:not(.on) svg{opacity:.35}
-.amounts{flex-basis:100%;display:flex;gap:8px;padding-bottom:4px}
+/* phone Today: tiles four to a row, and the open one's amounts under them */
+.log{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px 0}
+.log button.mtile{position:relative;flex-direction:column;justify-content:flex-start;gap:2px;min-width:0;min-height:64px;padding:8px 2px 6px;border-radius:12px;font-size:min(.72rem,13px);line-height:1.25;text-align:center;overflow-wrap:anywhere}
+.mtile .dot{display:flex;font-size:1.1rem}
+.mtile .muted{font-size:.7rem}
+.mtile .muted span{white-space:nowrap}
+.log button.mtile.done{box-shadow:inset 0 0 0 2px var(--good)}
+.log button.mtile[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.mtile svg.met{position:absolute;top:4px;right:4px;width:14px;height:14px;padding:2px;border-radius:50%;background:var(--good);color:var(--on-good);stroke-width:3}
+html[data-size=large] .log{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:359px){.log{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.amounts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0 2px}
 .amounts button{flex:1}
-.amounts input{flex:1;width:0;min-width:0}
+.amounts input{flex:1 1 5em;width:0;min-width:0}
+.amounts p{flex-basis:100%;margin:0}
+.nextup .title+span{display:block}
+/* more rows follow the Tomorrow line here, so keep the lines between them */
+.nextup .tomorrow,.nextup .row:has(+.tomorrow[hidden]){border-bottom:1px solid var(--line)}
+button.fold-row>svg{color:var(--muted)}
+button.fold-row[aria-expanded=true]>svg{rotate:90deg}
 button.gymrow{display:flex;width:100%;gap:12px;padding:8px 0;background:none;text-align:left;border-radius:12px}
-.hit .go{animation:pop .7s var(--ease)}
-@media (prefers-reduced-motion:reduce){.hit .go{animation:none}}
+button.gymrow{justify-content:flex-start}
+button.gymrow>.grow{flex:1;min-width:0}
+.hit .dot{animation:pop .7s var(--ease)}
+@media (prefers-reduced-motion:reduce){.hit .dot{animation:none}}
 .pb{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--lime);color:var(--on-good);font-weight:600}
 .bests .row>svg{color:var(--lime)}
 .hit{animation:hit 1.1s var(--ease)}
@@ -320,7 +355,6 @@ button.gymrow{display:flex;width:100%;gap:12px;padding:8px 0;background:none;tex
 @media (prefers-reduced-motion:reduce){.hit .ring,.hit .tick{animation:none}}
 .daybar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 2px 14px}
 .daybar p{flex-basis:100%;margin:0}
-@media (max-width:799px){#view[data-tab=today]>.daybar{grid-column:1/-1;order:-1}}
 .total p{margin:0;color:var(--muted);font-size:.9rem}
 .total>strong{display:block;font-size:3.2rem;font-weight:600;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .total>strong span{color:var(--muted);font-weight:500}
@@ -353,15 +387,6 @@ button.gymrow{display:flex;width:100%;gap:12px;padding:8px 0;background:none;tex
   #nav button[aria-current=page]{background:var(--solid);color:var(--solid-ink);border-radius:16px}
   #nav button[aria-current=page]::after{display:none}
   #view{display:flex;flex-direction:column}
-  .board,.cols,.cols>div{display:contents}
-  .hero{order:0}
-  /* Today: log first, then what needs doing, charts last. Other cards (gym, nightly) sit at 5. */
-  #view[data-tab=today] :is(.board,.cols) .group{order:5}
-  #view[data-tab=today] .group.day{order:1}#view[data-tab=today] .group.alerts{order:2}#view[data-tab=today] .group.due{order:3}
-  #view[data-tab=today] .group.onday{order:4}#view[data-tab=today] .group.todos{order:6}#view[data-tab=today] .group.trends{order:7}
-  #view[data-tab=today] .group.activity{order:8}#view[data-tab=today] .group.also{order:9}
-  .total>strong{font-size:2.6rem}
-  .stripes{height:26px}
   h1 span{font-size:.62em}
 }
 @media (min-width:800px){
@@ -402,17 +427,22 @@ button.food .muted{font-size:.8rem}
 .summary{margin:0;color:var(--muted);grid-column:1/-1}
 h3.when{margin:14px 0 2px;font-size:.9rem;font-weight:600;color:var(--muted)}
 h3.when:first-child{margin-top:0}
-#fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:20;width:52px;height:52px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:var(--lime);color:var(--on-good);box-shadow:0 6px 20px rgba(0,0,0,.5)}
-#fab[hidden]{display:none}
 #quick{width:min(440px,100%);max-width:100%;max-height:85vh;margin:auto auto 0;padding:16px;border:1px solid var(--line);border-radius:24px 24px 0 0;background:var(--panel);color:var(--ink);overflow-y:auto}
 #quick::backdrop{background:rgba(0,0,0,.6)}
 .sheet-head{display:flex;justify-content:space-between;align-items:center}
 .sheet-head h2{margin:0}
-@media (max-width:799px){#view{padding-bottom:72px}}
-@media (min-width:800px){#fab{bottom:24px;right:24px}#quick{margin:auto;border-radius:24px}}
+@media (min-width:800px){#quick{margin:auto;border-radius:24px}#nav button.navadd{flex:none;width:40px;height:40px}}
+@media (min-width:800px) and (max-width:900px){#nav button{padding:0 12px}}
 #quick form input:not([type=hidden]){flex:1;min-width:0}
+/* search: like quick add, but from the top, clear of the phone's keyboard */
+#search{width:min(440px,100%);max-width:100%;max-height:70vh;max-height:70dvh;margin:0 auto auto;padding:max(12px,env(safe-area-inset-top)) 16px 16px;border:1px solid var(--line);border-radius:0 0 24px 24px;background:var(--panel);color:var(--ink);overflow-y:auto}
+#search::backdrop{background:rgba(0,0,0,.6)}
+@media (min-width:800px){#search{margin-top:10vh;padding-top:16px;border-radius:24px}}
+.findhead{display:flex;gap:8px;align-items:center}
+.findhead input{flex:1;min-width:0;font-size:1rem}
+#search .row{display:flex;justify-content:flex-start;width:100%;padding:6px 0;background:none;border-radius:0;font-weight:400;text-align:left;color:inherit;text-decoration:none}
 /* message bar, swipes, chart marker, fades */
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 160px);z-index:30;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);min-height:48px;padding:6px 8px 6px 18px;border-radius:999px;background:var(--solid);color:var(--solid-ink);font-weight:600;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:30;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);min-height:48px;padding:6px 8px 6px 18px;border-radius:999px;background:var(--solid);color:var(--solid-ink);font-weight:600;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.55)}
 #toast button{min-height:36px;background:var(--solid-ink);color:var(--solid)}
 @media (min-width:800px){#toast{bottom:24px}}
 #view .row:has(button[data-done],button[data-got],button[data-del],button[data-unneed]){touch-action:pan-y}
@@ -422,20 +452,7 @@ svg .mark{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
 svg[data-points],.weekbars [title],.week-grid [title],.heat [title]{cursor:pointer}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
 
-/* Today as a bento: tiles of different sizes, what is due first and largest */
-@media (max-width:799px){
-  #view[data-tab=today]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;align-content:start}
-  #view[data-tab=today]>*,#view[data-tab=today] .group{grid-column:1/-1}
-  #view[data-tab=today] .activity,#view[data-tab=today] .also{grid-column:auto;display:flex;flex-direction:column}
-  #view[data-tab=today] .activity>.panel,#view[data-tab=today] .also>.panel{flex:1}
-  #view[data-tab=today] .activity .week-grid{gap:3px}
-  #view[data-tab=today] .activity .week-grid i{height:18px;border-radius:4px}
-  #view[data-tab=today] .activity .week-grid span{font-size:0}
-  #view[data-tab=today] .activity .week-grid span::first-letter{font-size:.66rem}
-  #view[data-tab=today] .activity .legend{display:none}
-  #view[data-tab=today] .also a.row{gap:8px;font-size:.86rem}
-  #view[data-tab=today] .also a.row>.muted,#view[data-tab=today] .also a.row>svg:last-child{display:none}
-}
+/* wide laptop Today: what is due first and largest */
 @media (min-width:1100px){
   #view[data-tab=today] .board,#view[data-tab=today] .cols{grid-template-columns:minmax(0,5fr) minmax(0,4fr) minmax(0,3fr);align-items:stretch}
   #view[data-tab=today] .board .due{order:-1}
@@ -463,7 +480,9 @@ svg[data-points],.weekbars [title],.week-grid [title],.heat [title]{cursor:point
 #edit::backdrop{background:rgba(0,0,0,.6)}
 #edit label{display:flex;flex-direction:column;gap:4px;flex:1 1 100%;font-size:.8rem;color:var(--muted)}
 #edit label.half{flex:1 1 40%}
-#edit label input{width:100%;flex:none}
+#edit label input,#edit label select{width:100%;flex:none}
+/* to-do form: date and repeat share a line where there's room */
+#view form[data-form=todo] :is(input[type=date],select){flex:1 1 150px;min-width:0}
 #edit button.primary{flex:1 1 100%}
 
 /* appearance (look.js) */
@@ -500,11 +519,16 @@ html[data-glass]:not([data-photo]) body::before{content:"";position:fixed;inset:
   radial-gradient(60% 45% at 8% 8%,color-mix(in srgb,var(--accent) 45%,transparent),transparent 70%),
   radial-gradient(55% 40% at 100% 42%,color-mix(in srgb,var(--lime) 17%,transparent),transparent 70%),
   radial-gradient(75% 50% at 25% 100%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 70%)}
-html[data-glass] :is(.panel,.trio,#quick,#edit){background:color-mix(in srgb,var(--panel) 56%,transparent);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);border:1px solid color-mix(in srgb,var(--ink) 11%,transparent);border-top-color:color-mix(in srgb,var(--ink) 24%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.18)}
-html[data-glass] :is(#quick,#edit){background:color-mix(in srgb,var(--panel) 80%,transparent)}
+html[data-glass] :is(.panel,.trio,#quick,#edit,#search){background:color-mix(in srgb,var(--panel) 56%,transparent);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);border:1px solid color-mix(in srgb,var(--ink) 11%,transparent);border-top-color:color-mix(in srgb,var(--ink) 24%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+html[data-glass] :is(#quick,#edit,#search){background:color-mix(in srgb,var(--panel) 80%,transparent)}
 html[data-glass] #nav{background:color-mix(in srgb,var(--panel) 62%,transparent)}
 @media (min-width:800px){html[data-glass] #nav{background:transparent;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
   html[data-glass] body::before{display:none}
-  html[data-glass] :is(.panel,.trio,#quick,#edit,#nav){background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}
+  html[data-glass] :is(.panel,.trio,#quick,#edit,#search,#nav){background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
+/* the narrowest phones with large text: "Calendar" stays inside its tab */
+@media (max-width:340px){#nav button{font-size:.62rem}}
+
+/* Settings: a target box leaves room for its name */
+.row input[data-target]{flex:none;width:6.5em}

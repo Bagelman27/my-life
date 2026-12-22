@@ -76,9 +76,14 @@ function matchFood(words) {
   return found ? { row: found, portion: 100 } : null;
 }
 
+// "1/2", "1 1/2" and ½ become decimals first, so the slash in them does not split the line ("ham/cheese" still does)
+const fractions = text => text
+  .replace(/(?:(\d+)\s*)?([½¼¾])/g, (all, whole, part) => ` ${(+whole || 0) + { '½': 0.5, '¼': 0.25, '¾': 0.75 }[part]}`)
+  .replace(/(?:\b(\d+)[\s-]+)?\b(\d+)\/(\d+)(?!\d)/g, (all, whole, a, b) => (+a < +b ? String((+whole || 0) + a / b) : all));
+
 // "2 eggs, 100g rice and chicken" -> the foods, with grams for each.
 function parseMeal(text) {
-  return text.toLowerCase().split(/,|;|\+|&|\/|\band\b|\bwith\b|\bon\b/).map(part => {
+  return fractions(text.toLowerCase()).split(/,|;|\+|&|\/|\band\b|\bwith\b|\bon\b/).map(part => {
     let words = part.trim(), grams = 0, count = 0, size = 0;
     const weight = words.match(/(\d+(?:\.\d+)?)\s*(kg|g|grams?|ml|l)\b/);
     if (weight) {
@@ -108,10 +113,10 @@ function parseMeal(text) {
 
 // Your own saved meals, found by name anywhere in the text. The longest name goes first.
 function takeSaved(text) {
-  let rest = text.toLowerCase();
+  let rest = fractions(text.toLowerCase());
   const parts = [];
   savedMeals().filter(m => MACROS.some(([id]) => m[id])).sort((a, b) => b.name.length - a.name.length).forEach(meal => {
-    const name = meal.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const name = fractions(meal.name.toLowerCase()).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     rest = rest.replace(new RegExp(`(^|[^a-z0-9])(?:(\\d+(?:\\.\\d+)?)\\s*(?:x\\s*)?)?${name}(?![a-z0-9])`, 'g'), (all, before, count) => {
       parts.push({ meal, count: +count || 1 });
       return before + ',';
@@ -196,7 +201,7 @@ function openItem(key) {
   const box = (label, type, name, extra = '') => `<label>${label}<input type="${type}" name="${name}" ${extra} value="${esc(item[name] || '')}"></label>`;
   const fields = box('Title', 'text', 'title', 'required')
     + (kind === 'school' ? box('Module', 'text', 'course') + box('Due date', 'date', 'due', 'required')
-      : kind === 'todo' ? box('Due date, optional', 'date', 'due')
+      : kind === 'todo' ? box('Due date, optional', 'date', 'due') + `<label>Repeat${repeatSelect(item.repeat)}</label>`
       : box('Date', 'date', 'date', 'required') + box('Time, optional', 'time', 'time'));
   editSheet().innerHTML = `<div class="sheet-head"><h2>Edit ${ITEM_KINDS[kind]}</h2><button type="button" class="icon" data-closeedit="1" aria-label="Close">${ic('close')}</button></div>
     <form data-form="edititem" data-key="${esc(key)}">${fields}<button class="primary">Save changes</button></form>`;
@@ -229,6 +234,7 @@ document.addEventListener('submit', e => {
   const f = e.target;
   if (f.dataset.form !== 'edititem') return;
   const key = f.dataset.key, old = get(key), v = Object.fromEntries(new FormData(f));
+  if (v.repeat && !v.due) v.due = today(); // a repeat needs a day to count from
   if (old && v.title.trim()) set(key, { ...old, ...v, title: v.title.trim() });
   editSheet().close();
 });

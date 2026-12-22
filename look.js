@@ -119,7 +119,7 @@ function lookCard() {
     <div class="btns"><label class="btn">${look.photo ? 'Change photo' : 'Use my own photo'}<input type="file" accept="image/*" data-lookphoto hidden></label>${look.photo ? '<button data-look="nophoto:">Remove photo</button>' : ''}</div>
     <p>Text size</p><div class="chips look" role="group" aria-label="Text size">${chip('size', 'normal', 'Normal')}${chip('size', 'large', 'Large')}</div>
     <p>Card style</p><div class="chips look" role="group" aria-label="Card style">${chip('cards', 'glass', 'Glass')}${chip('cards', 'solid', 'Solid')}</div>
-    <p>Cards on Today</p>${LOOK_CARDS.map(([id, name]) => { const on = !look.hide.includes(id); return `<div class="row"><span class="grow">${name}</span><button class="tick ${on ? 'on' : ''}" data-look="card:${id}" aria-pressed="${on}" aria-label="Show ${name}">${ic('check')}</button></div>`; }).join('')}`);
+    <p>Cards on Today</p>${LOOK_CARDS.filter(([id]) => !(phone.matches && (id === 'trends' || id === 'activity'))).map(([id, name]) => { const on = !look.hide.includes(id); return `<div class="row"><span class="grow">${name}</span><button class="tick ${on ? 'on' : ''}" data-look="card:${id}" aria-pressed="${on}" aria-label="Show ${name}">${ic('check')}</button></div>`; }).join('')}`);
 }
 
 document.addEventListener('click', e => {

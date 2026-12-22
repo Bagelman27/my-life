@@ -47,6 +47,8 @@ const metric = m => ({ on: true, ...m, ...get('cfg|' + m.id, {}) });
 const metrics = () => METRICS.map(metric).filter(m => m.on);
 const dayVal = (date, id) => get(`day|${date}|${id}`, 0);
 const met = (m, date) => (m.check ? !!dayVal(date, m.id) : dayVal(date, m.id) >= m.target);
+// Calories more than a tenth over the target: how many over. Still counts as met; other measures are never "over".
+const overBy = (m, v) => (m.id === 'calories' && m.target > 0 && v > m.target * 1.1 ? Math.round(v - m.target) : 0);
 const gym = () => { const w = $('#gym').contentWindow; return w && w.gymToday ? w : null; };
 const card = (title, body, cls = '') => `<section class="group ${cls}"><h2>${title}</h2><div class="panel">${body}</div></section>`;
 const empty = t => `<p class="muted">${t}</p>`;
@@ -74,8 +76,8 @@ document.addEventListener('click', e => {
 function metricRow(m, date) {
   const v = dayVal(date, m.id);
   if (m.check) return `<div class="row" data-metric="${m.id}"><span class="grow">${m.name}</span><button class="tick ${v ? 'on' : ''}" data-check="day|${date}|${m.id}" aria-pressed="${!!v}" aria-label="${m.name}">${ic('check')}</button></div>`;
-  const pct = Math.min(100, m.target ? v / m.target * 100 : 0);
-  return `<div class="row metric" data-metric="${m.id}"><div class="grow"><div class="name">${m.name} <span class="${pct >= 100 ? 'done' : ''}">${v || 0} <small>of ${m.target} ${m.unit}</small></span></div></div>${ring(pct, pct >= 100)}
+  const pct = Math.min(100, m.target ? v / m.target * 100 : 0), over = overBy(m, v);
+  return `<div class="row metric" data-metric="${m.id}"><div class="grow"><div class="name">${m.name} <span class="${pct >= 100 ? 'done' : ''}">${v || 0} <small>of ${m.target} ${m.unit}${over ? `, ${over} over` : ''}</small></span></div></div>${ring(pct, pct >= 100)}
     ${(m.quick || []).map(q => `<button data-add="day|${date}|${m.id}" data-n="${q}">+${q}</button>`).join('')}
     <input type="number" inputmode="decimal" min="0" step="any" data-set="day|${date}|${m.id}" value="${v || ''}" aria-label="${m.name} total" placeholder="total"></div>`;
 }
@@ -119,7 +121,7 @@ function celebrate() {
   fresh.forEach(m => document.querySelectorAll(`#view [data-metric="${m.id}"]`).forEach(el => el.classList.add('hit')));
   const done = ids.length === all.length;
   if (done) document.querySelectorAll('#view .total, #view .tiles').forEach(el => el.classList.add('all-hit'));
-  status(done ? 'All targets met. Great day.' : `${fresh.map(m => m.name).join(' and ')}: target met`);
+  status(done ? 'All targets met. Great day.' : `${fresh.map(m => m.name).join(' and ')}: target met`, true);
 }
 function heatmap() {
   const now = new Date(), start = addDays(now, -((now.getDay() + 6) % 7) - 77);
@@ -165,24 +167,40 @@ function healthView() {
   return `${dayBar()}<div class="grid">${parts('health', {
     Log: `${card(viewDay() === today() ? 'Today' : nice(viewDay()), checklist(viewDay()), 'wide day')}
     ${card('Body weight', `${weights.length ? empty('Latest ' + weights[weights.length - 1].y + ' kg on ' + nice(weights[weights.length - 1].x) + '.') : ''}<form data-form="weight"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="kg" value="${(get('weight|' + viewDay()) || {}).kg || ''}" aria-label="Weight in kg on ${nice(viewDay())}"><button class="primary">Save weight</button></form>`)}${sleepCard()}`,
-    Trends: `${trendCard()}${progressCard()}${weeklyCard()}${baselineCard()}`,
+    Trends: `${weekCard(false)}${trendCard()}${phone.matches ? activityCard() : ''}${progressCard()}${weeklyCard()}${baselineCard()}`,
     More: `${card('Consistency', `<div class="big">${streak()} <small>day streak</small></div>${empty('Days in a row with at least half your targets met. One missed day a week is forgiven, and rest or sick days are passed over.')}<div class="btns">${restButton(viewDay())}</div>${heatmap()}${empty('Last 12 weeks. Darker means more targets met. This week: ' + (s === null ? 'no entries yet' : s + '%') + '.')}`)}
     ${jumpCard()}${healthImportCard()}`
   })}</div>`;
 }
 
 // ---- Gym on the Today screen ----
-function gymCards(date) {
+// Either a note saying why there is no session, or the session. w is only given while the programme is running.
+function gymDay(date) {
   const start = get('cfg|start'), w = gym(), week = programmeWeek(start, date), dow = DOW[fromIso(date).getDay()];
-  if (!start) return card('Gym', `<p>Tell me when week 1 of your jump block starts.</p><form data-form="start"><input type="date" name="start" required><button class="primary">Save date</button></form>`);
-  if (!w) return card('Gym', empty('Loading your tracker…'));
-  if (week < 1) return card('Gym', empty(`Your programme starts ${nice(start)}.`));
-  if (week > 24) return card('Gym', empty('The 24 weeks are finished. Change the start date in Settings to run it again.'));
-  const s = w.gymToday(week, dow), night = w.gymNight(week, dow);
-  const session = s && phone.matches ? card('Gym', `<button class="gymrow" data-opengym="${dow}">${ic('gym')}<span class="grow">${esc(s.title)}<br><span class="muted">${s.list.length} exercises, ${s.list.filter(x => x.done).length} done</span></span>${ic('right')}</button>`)
-    : s ? card(esc(s.title), s.list.map(x => `<div class="row"><span class="grow ${x.done ? 'done' : ''}">${x.done ? '✓ ' : ''}${esc(x.name)}</span><span class="muted">${esc(x.rx)}</span></div>`).join('') + `<div class="btns"><button class="primary" data-opengym="${dow}">Log this session</button></div>`)
-    : card('Gym', empty(dow === 'Wed' && week > 4 ? 'Game day. No gym session.' : 'No gym session today.'));
-  return session + card('Nightly routine', night.map(n => `<div class="row"><span class="grow">${esc(n.name)} <span class="muted">${esc(n.rx)}</span></span>${n.skip ? '<span class="muted">skip</span>' : `<button class="tick ${n.done ? 'on' : ''}" data-night="${esc(n.id)}" aria-pressed="${n.done}" aria-label="${esc(n.name)}">${ic('check')}</button>`}</div>`).join(''));
+  if (!start) return { note: `<p>Tell me when week 1 of your jump block starts.</p><form data-form="start"><input type="date" name="start" required><button class="primary">Save date</button></form>` };
+  if (!w) return { note: empty('Loading your tracker…') };
+  if (week < 1) return { note: empty(`Your programme starts ${nice(start)}.`) };
+  if (week > 24) return { note: empty('The 24 weeks are finished. Change the start date in Settings to run it again.') };
+  const s = w.gymToday(week, dow);
+  return { w, week, dow, s, note: s ? '' : empty(dow === 'Wed' && week > 4 ? 'Game day. No gym session.' : 'No gym session today.') };
+}
+const nightRow = n => `<div class="row"><span class="grow">${esc(n.name)} <span class="muted">${esc(n.rx)}</span></span>${n.skip ? '<span class="muted">skip</span>' : `<button class="tick ${n.done ? 'on' : ''}" data-night="${esc(n.id)}" aria-pressed="${n.done}" aria-label="${esc(n.name)}">${ic('check')}</button>`}</div>`;
+function gymCards(date) {
+  const g = gymDay(date);
+  if (!g.w) return card('Gym', g.note);
+  const session = g.s ? card(esc(g.s.title), g.s.list.map(x => `<div class="row"><span class="grow ${x.done ? 'done' : ''}">${x.done ? '✓ ' : ''}${esc(x.name)}</span><span class="muted">${esc(x.rx)}</span></div>`).join('') + `<div class="btns"><button class="primary" data-opengym="${g.dow}">Log this session</button></div>`)
+    : card('Gym', g.note);
+  return session + card('Nightly routine', g.w.gymNight(g.week, g.dow).map(nightRow).join(''));
+}
+// Phone: the session is one row, and the nightly routine folds into one.
+const gymRow = g => (g.s ? `<button class="gymrow" data-opengym="${g.dow}">${ic('gym')}<span class="grow">${esc(g.s.title)}<br><span class="muted">${plural(g.s.list.length, 'exercise')}, ${g.s.list.filter(x => x.done).length} done</span></span>${ic('right')}</button>` : g.note);
+let nightOpen = false;
+function nightCard(g) {
+  if (!g.w) return '';
+  const night = g.w.gymNight(g.week, g.dow), due = night.filter(n => !n.skip), done = due.filter(n => n.done).length;
+  if (!night.length) return '';
+  const said = !due.length ? 'Nothing tonight' : done === due.length ? '<span class="done">Done</span>' : `${done} of ${due.length} done`;
+  return card('Nightly routine', `<button class="gymrow fold-row" data-nightopen="1" aria-expanded="${nightOpen}"><span class="grow">${said}</span>${ic('right')}</button>${nightOpen ? night.map(nightRow).join('') : ''}`, 'night');
 }
 
 // Every exercise in today's session done in the gym tracker ticks "Workout done".
@@ -205,6 +223,21 @@ function foodView() {
 }
 
 // ---- School and links ----
+// A calendar file and the links share cal|import: linked events carry src, the file's don't.
+// An event both provide (same uid, date and time) is kept once, from the link.
+function mergeEvents(linked, file) {
+  const id = e => `${e.uid}|${e.date}|${e.time}`, taken = new Set(linked.map(id));
+  return linked.concat(file.filter(e => !taken.has(id(e))));
+}
+function saveCalendarFile(text) {
+  if (!text.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar file');
+  const found = parseICS(text, iso(addDays(new Date(), -7)), iso(addDays(new Date(), 200)), true);
+  const last = get('cal|import', { events: [] }), linked = last.events.filter(e => e.src);
+  const events = mergeEvents(linked, found), added = events.length - linked.length;
+  // synced and f stay, so loading a file does not put off or force a refresh of the links
+  set('cal|import', { ...last, at: today(), events: events.slice(0, 1500), note: `Loaded ${plural(added, 'event')} from the file` });
+  return added;
+}
 function saveMinerva(text) {
   if (!text.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar file');
   const items = parseICS(text, iso(addDays(new Date(), -30)), iso(addDays(new Date(), 300)));
@@ -215,7 +248,7 @@ async function refreshMinerva(force) {
   const url = get('cfg|minerva'), last = get('cal|minerva');
   if (!url || !auth() || !navigator.onLine || (!force && last && Date.now() - last.at < 6 * 3600000)) return;
   try {
-    status(`Minerva: ${saveMinerva(await fetchMinerva(url))} items`);
+    status(`Minerva: ${plural(saveMinerva(await fetchMinerva(url)), 'item')}`, true);
     if (!typing()) refresh();
   } catch (e) { status('Minerva failed: ' + e.message); }
 }
@@ -264,12 +297,17 @@ function events(from, to) {
 }
 // Feed titles repeat the due date, which is shown separately.
 const shortTitle = s => String(s).replace(/\s+-\s+Due\b.*$/i, '');
-const eventRow = (e, withDate) => `<div class="row"><span class="muted">${withDate ? nice(e.date) + ' ' : ''}${esc(e.time || 'all day')}</span>${titleBox(e.key, e.title, esc(shortTitle(e.title)))}${e.key ? `<button class="icon" data-del="${e.key}" aria-label="Delete ${esc(e.title)}">${ic('close')}</button>` : ''}</div>`;
+const eventTime = e => (e.time ? e.time + (e.end ? '–' + e.end : '') : 'all day');
+// live: the row follows the clock (tickEvents)
+const eventRow = (e, live, cls = '') => `<div class="row${cls}"${live && e.time ? ` data-at="${esc(e.time)}" data-end="${esc(e.end || '')}"` : ''}><span class="muted when">${esc(eventTime(e))}</span>${titleBox(e.key, e.title, esc(shortTitle(e.title))
+  + (e.place ? `<span class="muted place">${esc(e.place)}</span>` : '') + (live && e.time ? '<span class="next"></span>' : ''))}${e.key ? `<button class="icon" data-del="${e.key}" aria-label="Delete ${esc(e.title)}">${ic('close')}</button>` : ''}</div>`;
 let calMonth = today().slice(0, 7), calDay = today();
+// The choices in the add form and the edit sheet.
+const repeatSelect = (chosen, label = '') => `<select name="repeat"${label}>${[['', 'Doesn’t repeat'], ['day', 'Every day'], ['week', 'Every week']].map(([v, text]) => `<option value="${v}" ${v === (chosen || '') ? 'selected' : ''}>${text}</option>`).join('')}</select>`;
 const todos = () => list('todo').sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999'));
 function todoRow(t) {
   const late = !t.done && t.due && t.due < today();
-  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button>${titleBox(t.key, t.title, esc(t.title), t.done ? 'struck' : '')}${t.due ? `<span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}</span>` : ''}<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button></div>`;
+  return `<div class="row"><button class="tick ${t.done ? 'on' : ''}" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button>${titleBox(t.key, t.title, `<span class="${t.done ? 'struck' : ''}">${esc(t.title)}</span>${t.due ? `<br><span class="${late ? 'late' : 'muted'}">${late ? 'Overdue ' : ''}${nice(t.due)}${t.repeat ? (t.repeat === 'week' ? ', every week' : ', every day') : ''}</span>` : ''}`)}<button class="icon" data-del="${t.key}" aria-label="Delete ${esc(t.title)}">${ic('close')}</button></div>`;
 }
 // Everything with a date between two days: events, unfinished deadlines and unfinished to-dos.
 function dated(from, to) {
@@ -286,7 +324,7 @@ function monthGrid() {
   let grid = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span class="dow">${d}</span>`).join('');
   for (let i = 0; i < cells; i++) {
     const day = iso(addDays(start, i)), mine = items.filter(x => x.date === day);
-    grid += `<button class="cell ${day.startsWith(calMonth) ? '' : 'other'} ${day === today() ? 'now' : ''} ${day === calDay ? 'sel' : ''}" data-day="${day}" aria-pressed="${day === calDay}" aria-label="${nice(day)}, ${mine.length} items">
+    grid += `<button class="cell ${day.startsWith(calMonth) ? '' : 'other'} ${day === today() ? 'now' : ''} ${day === calDay ? 'sel' : ''}" data-day="${day}" aria-pressed="${day === calDay}" aria-label="${nice(day)}, ${plural(mine.length, 'item')}">
       <b>${fromIso(day).getDate()}</b>${mine.slice(0, 3).map(x => `<i class="${x.kind}">${esc(x.title)}</i>`).join('')}${mine.length > 3 ? `<small>+${mine.length - 3}</small>` : ''}</button>`;
   }
   return `<div class="monthbar"><button data-month="-1" aria-label="Previous month">${ic('left')}</button><strong>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</strong><button data-month="1" aria-label="Next month">${ic('right')}</button></div>
@@ -303,7 +341,7 @@ function calendarView() {
       + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><button class="primary">Add event</button></form>`)}
     ${card('Deadlines', groupedTasks(upcoming) || empty('No deadlines. Add them under School.'))}
     ${card('Things to do', (todos().map(todoRow).join('') || empty('Nothing to do.') + startButton('todo', 'Add a to-do'))
-      + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional"><button class="primary">Add</button></form>'
+      + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional">' + repeatSelect('', ' aria-label="Repeat"') + '<button class="primary">Add</button></form>'
       + (todos().some(t => t.done) ? '<div class="btns"><button data-cleardone="1">Clear finished</button></div>' : ''))}</div></div>`;
 }
 function calendarsCard() {
@@ -312,7 +350,7 @@ function calendarsCard() {
     <form data-form="apple"><input type="text" name="url" required placeholder="Paste a calendar link" aria-label="Calendar link"><button class="primary">Add link</button></form>
     <p class="muted">Or load a calendar file (.ics). Loading a new one replaces the last.</p>
     <label class="btn">Load calendar file<input type="file" accept=".ics,text/calendar" data-file="ics" hidden></label>
-    ${imp ? `<p class="muted">${esc(imp.note || `Loaded ${imp.events.length} events`)}. Last tried ${nice(imp.at)}.</p>` : ''}`);
+    ${imp ? `<p class="muted">${esc(imp.note || `Loaded ${plural(imp.events.length, 'event')}`)}. Last tried ${nice(imp.at)}.</p>` : ''}`);
 }
 
 // Calendars published by link (Apple, university timetable), one link per line.
@@ -333,22 +371,26 @@ document.addEventListener('click', async e => {
   if (last) set('cal|import', { ...last, events: last.events.filter(ev => ev.src !== gone), note: 'Link removed' });
   render();
 });
+// Raise when parseICS keeps more about an event, so saved linked calendars are fetched again (2: end and place,
+// 3: every day of an all-day event, and time zones; 4: this app's own reminders left out).
+const ICS_FORMAT = 4;
 async function refreshLinked(force) {
   const links = calendarLinks(), last = get('cal|import', { events: [] });
-  if (!links.length || !auth() || !navigator.onLine || (!force && Date.now() - (last.synced || 0) < 6 * 3600000)) return;
+  if (!links.length || !auth() || !navigator.onLine || (!force && last.f === ICS_FORMAT && Date.now() - (last.synced || 0) < 6 * 3600000)) return;
   const events = [], problems = [];
   for (const [i, url] of links.entries()) {
     try {
       const text = await fetchMinerva(url);
-      events.push(...parseICS(text, iso(addDays(new Date(), -7)), iso(addDays(new Date(), 200))).map(e => ({ ...e, src: url })));
+      events.push(...parseICS(text, iso(addDays(new Date(), -7)), iso(addDays(new Date(), 200)), true).map(e => ({ ...e, src: url })));
     } catch (e) {
       problems.push(`Link ${i + 1}: ${e.message}`);
       events.push(...last.events.filter(e => e.src === url)); // keep what it gave last time
     }
   }
-  const note = problems.join('. ') || `${events.length} events from ${links.length} link${links.length > 1 ? 's' : ''}`;
-  set('cal|import', { at: today(), synced: Date.now(), events: events.slice(0, 1500), note });
-  status(problems.length ? 'Calendar failed: ' + note : note);
+  const note = problems.join('. ') || `${plural(events.length, 'event')} from ${plural(links.length, 'link')}`;
+  const file = get('cal|import', { events: [] }).events.filter(e => !e.src); // read now: one may have been loaded meanwhile
+  set('cal|import', { at: today(), synced: Date.now(), f: ICS_FORMAT, events: mergeEvents(events, file).slice(0, 1500), note });
+  status(problems.length ? 'Calendar failed: ' + note : note, !problems.length);
   if (!typing()) refresh();
 }
 
@@ -375,12 +417,12 @@ function drillCard() {
 }
 function pokerView() {
   const p = pokerData();
-  const spots = p ? Object.entries(p.spots).map(([how, rows]) => card(`Costliest by ${esc(how.toLowerCase())}`, rows.slice(0, 5).map(r => `<div class="row"><span class="grow">${esc(r.name)} <span class="muted">${esc(r.count)} hands${r.few ? ', few' : ''}</span></span><span>${r.lost.toFixed(1)} bb</span></div>`).join('') || empty('Grade some hands in Poker Review first.'))).join('') : '';
+  const spots = p ? Object.entries(p.spots).map(([how, rows]) => card(`Costliest by ${esc(how.toLowerCase())}`, rows.slice(0, 5).map(r => `<div class="row"><span class="grow">${esc(r.name)} <span class="muted">${esc(plural(r.count, 'hand'))}${r.few ? ', few' : ''}</span></span><span>${r.lost.toFixed(1)} bb</span></div>`).join('') || empty('Grade some hands in Poker Review first.'))).join('') : '';
   const log = list('study').sort((a, b) => b.date.localeCompare(a.date));
   const weekMin = log.filter(l => l.date > iso(addDays(new Date(), -7))).reduce((s, l) => s + l.min, 0);
   // the open button only works on the laptop
   const review = card('Poker Review', `${phone.matches ? '' : '<a class="btn" href="pokerreview:open">Open Poker Review</a> '}<label class="btn">Load summary<input type="file" accept=".json" data-file="poker" hidden></label>
-      ${phone.matches ? '' : '<p class="muted">The open button works on the laptop after the one-time setup.</p>'}${p ? `<p>${esc(p.graded)} graded hands · ${esc(p.mistakes)} mistakes<br><span class="muted">Summary made ${esc(p.made)}${p.lastSession ? ' · last hand played ' + esc(p.lastSession) : ''}</span></p>` : ''}`);
+      ${phone.matches ? '' : '<p class="muted">The open button works on the laptop after the one-time setup.</p>'}${p ? `<p>${esc(plural(p.graded, 'graded hand'))} · ${esc(plural(p.mistakes, 'mistake'))}<br><span class="muted">Summary made ${esc(p.made)}${p.lastSession ? ' · last hand played ' + esc(p.lastSession) : ''}</span></p>` : ''}`);
   return `<div class="grid">${parts('poker', {
     Drills: `${drillCard()}
     ${p && p.worst.length ? card('Mistakes to revisit', p.worst.map(m => `<div class="row"><span class="grow">${cards(m.hero)} <span class="muted">${esc(m.pos)} · ${esc(m.street)} · ${esc(m.date)}</span></span><span>${m.lost.toFixed(1)} bb</span></div>`).join('')) : ''}
@@ -400,27 +442,83 @@ function nextUp() {
   const late = t => t.due < today(), more = all.filter(late).length - open.filter(late).length;
   return card('Due next', open.map(t => {
     const n = daysUntil(t.due);
-    return `<div class="row"><span class="count ${n <= 3 ? 'soon' : ''}">${Math.abs(n)}<small>${n < 0 ? 'days late' : n === 1 ? 'day' : 'days'}</small></span>
+    return `<div class="row"><span class="count ${n <= 3 ? 'soon' : ''}">${Math.abs(n)}<small>${Math.abs(n) === 1 ? 'day' : 'days'}${n < 0 ? ' late' : ''}</small></span>
       ${titleBox(t.minerva ? '' : t.key, t.title, `<span class="title">${esc(shortTitle(t.title))}</span><span class="muted">${nice(t.due)}${t.time ? ' at ' + esc(t.time) : ''}</span>`)}
       <button class="tick" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button></div>`;
   }).join('') + (more > 0 ? linkRow('school', `${more} more overdue`, '') : ''), 'due');
 }
+// Today's events, then tomorrow's first timed one, shown once nothing with a time is left today.
+function onToday(live) {
+  const d = today(), ev = events(d, d), next = iso(addDays(new Date(), 1));
+  const first = live && events(next, next).find(e => e.time);
+  if (!ev.length && !first) return '';
+  return card('On today', ev.map(e => eventRow(e, live)).join('')
+    + (first ? `<p class="muted tomorrow">Tomorrow: ${esc(eventTime(first))} ${esc(shortTitle(first.title))}${first.place ? ', ' + esc(first.place) : ''}</p>` : ''), 'onday');
+}
+// Mutes what has ended and labels what is current or next, without redrawing the screen.
+function tickEvents() {
+  if (today() !== shownDay) return; // the redraw for the new day does it
+  const rows = [...document.querySelectorAll('#view .row[data-at]')], now = new Date();
+  const states = eventClock(rows.map(r => ({ time: r.dataset.at, end: r.dataset.end })), `${pad(now.getHours())}:${pad(now.getMinutes())}`);
+  rows.forEach((row, i) => {
+    row.classList.toggle('over', states[i].over);
+    row.querySelector('.next').textContent = states[i].label;
+  });
+  const line = document.querySelector('#view .tomorrow');
+  if (line) line.hidden = states.some(s => !s.over);
+  // the phone's Next card shows the first three still to come
+  const next = document.querySelector('#view .nextup .more-events');
+  if (!next) return;
+  let shown = 0, more = 0;
+  document.querySelectorAll('#view .nextup .row.ev').forEach(row => {
+    const over = row.classList.contains('over');
+    row.hidden = over || shown === 3;
+    if (!over) { if (shown < 3) shown++; else more++; }
+  });
+  next.hidden = !more;
+  next.querySelector('.grow').textContent = `${more} more today`;
+}
 // part: which tab to open on the other screen (phones)
 const linkRow = (id, label, detail, part) => `<a class="row area-${id}" href="#${id}"${part ? ` data-goto="${id}|${part}"` : ''}>${ic(id)}<span class="grow">${label}</span><span class="muted">${detail}</span>${ic('right')}</a>`;
 const toBuy = () => list('shop').filter(i => i.need && !i.got).length;
+// ---- Today on a phone: what is next, then logging, then the rest ----
+function dueRow(t) {
+  const n = daysUntil(t.due), when = n < 0 ? `${plural(-n, 'day')} late` : n ? `Due in ${plural(n, 'day')}` : 'Due today';
+  return `<div class="row">${titleBox(t.minerva ? '' : t.key, t.title, `<span class="title">${esc(shortTitle(t.title))}</span><span class="${n < 0 ? 'late' : 'muted'}">${when}${t.time ? ' at ' + esc(t.time) : ''}</span>`)}<button class="tick" data-done="${esc(t.key)}" aria-label="Done ${esc(t.title)}">${ic('check')}</button></div>`;
+}
+function nextCard(day, g) {
+  const d = today();
+  if (day !== d) return card('Gym', gymRow(g), 'nextup');
+  // ended events are hidden by tickEvents, as is anything after the third
+  const ev = events(d, d), next = iso(addDays(new Date(), 1)), first = events(next, next).find(e => e.time);
+  const all = look.hide.includes('due') ? [] : tasks().filter(t => !t.done).sort((a, b) => a.due.localeCompare(b.due)), open = all.slice(0, 3);
+  const late = t => t.due < d, more = all.filter(late).length - open.filter(late).length;
+  return card('Next', ev.map(e => eventRow(e, true, ' ev')).join('')
+    + (ev.length ? `<a class="row more-events" href="#calendar" hidden><span class="grow"></span>${ic('right')}</a>` : '')
+    + (first ? `<p class="muted tomorrow">Tomorrow: ${esc(eventTime(first))} ${esc(shortTitle(first.title))}${first.place ? ', ' + esc(first.place) : ''}</p>` : '')
+    + open.map(dueRow).join('') + (more > 0 ? linkRow('school', `${more} more overdue`, '') : '') + gymRow(g), 'nextup');
+}
+function phoneToday(d, day, open) {
+  const g = gymDay(day), buy = toBuy(), drills = dueDrills().length;
+  return `${dayBar()}${day === d ? summaryLine() : ''}${phoneHero(day)}${weekCard(true)}${day === d ? bestsCard() : ''}${nextCard(day, g)}${phoneLog(day)}
+    ${open.length ? card('Things to do', open.slice(0, 4).map(todoRow).join('') + (open.length > 4 ? linkRow('calendar', `${open.length - 4} more`, '') : ''), 'todos') : ''}
+    ${nightCard(g)}${alertsCard(day === d && !!g.s)}${todaysMeals()}
+    ${card('Also', (buy ? linkRow('food', 'Shopping', buy + ' to buy') : '') + (drills ? linkRow('poker', 'Poker drills', drills + ' due', 'Drills') : '') + linkRow('health', 'Trends and activity', '', 'Trends'), 'also')}`;
+}
 function todayView() {
-  const d = today(), day = viewDay(), ev = events(d, d), open = todos().filter(t => !t.done);
-  return `${dayBar()}${day === d ? summaryLine() : ''}${phone.matches ? phoneHero(day) : hero(day)}${day === d ? bestsCard() : ''}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
-    <div>${todaysMeals()}${ev.length ? card('On today', ev.map(e => eventRow(e)).join(''), 'onday') : ''}
+  const d = today(), day = viewDay(), open = todos().filter(t => !t.done && !(t.repeat && t.due > d)); // a repeat waits for its day
+  if (phone.matches) return phoneToday(d, day, open);
+  return `${dayBar()}${day === d ? summaryLine() : ''}${hero(day)}${weekCard(true)}${day === d ? bestsCard() : ''}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
+    <div>${todaysMeals()}${onToday(day === d)}
     ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
     ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
-    <div>${phone.matches ? phoneLog(day) : card('Health', checklist(day), 'day')}</div>
+    <div>${card('Health', checklist(day), 'day')}</div>
     <div>${gymCards(day)}</div></div>`;
 }
 function moreView() {
   const s = score(7);
   return `<div class="grid">${card('Everything else', linkRow('health', 'Health', s === null ? 'No entries yet' : s + '% this week')
-    + linkRow('food', 'Food', toBuy() + ' to buy') + linkRow('poker', 'Poker study', dueDrills().length + ' drills due', 'Drills')
+    + linkRow('food', 'Food', toBuy() + ' to buy') + linkRow('poker', 'Poker study', plural(dueDrills().length, 'drill') + ' due', 'Drills')
     + linkRow('settings', 'Settings', auth() ? 'Sync on' : 'Sync off'))}</div>`;
 }
 
@@ -431,7 +529,7 @@ function settingsView() {
     Look: lookCard(),
     Targets: `${card('Daily targets', METRICS.map(metric).map(m => `<div class="row"><span class="grow">${m.name}</span>${m.check ? '' : `<input type="number" min="0" step="any" data-target="${m.id}" value="${m.target}" aria-label="${m.name} target"> ${m.unit}`}<button class="tick ${m.on ? 'on' : ''}" data-toggle="${m.id}" aria-pressed="${m.on}" aria-label="Track ${m.name}">${m.on ? 'On' : 'Off'}</button></div>`).join(''))}
     ${card('Jump block', `<form data-form="start"><label>Week 1 starts <input type="date" name="start" required value="${esc(get('cfg|start', ''))}"></label><button class="primary">Save</button></form>`)}
-    ${card('Reminders', empty('Set one or two daily alerts in the iPhone Reminders app, for example 13:00 “Log food and water” and 21:30 “Nightly routine”.'))}`,
+    ${remindCard()}`,
     Data: `${card('Sync between iPhone and laptop', `${a ? `<p>Signed in as ${esc(a.email)}.</p><div class="btns"><button class="primary" data-sync="1">Sync now</button><button data-signout="1">Sign out</button></div>`
       : `<p class="muted">Follow SETUP.md, then fill these in on each device.</p><form data-form="signin"><input type="url" name="url" required placeholder="Supabase project URL" value="${esc(c.url)}"><input type="text" name="key" required placeholder="Publishable (anon) key" value="${esc(c.key)}"><input type="email" name="email" required placeholder="Email" autocomplete="username"><input type="password" name="password" required placeholder="Password" autocomplete="current-password"><button class="primary">Sign in and sync</button></form>`}`)}
     ${minervaCard()}${calendarsCard()}
@@ -443,8 +541,15 @@ function settingsView() {
 // Half-typed forms are kept on this device (never passwords), so leaving the app loses nothing.
 const DRAFTS = 'life:drafts';
 const draftKey = f => `${f.dataset.form}|${f.dataset.group || ''}|`;
+// these two belong to the day on screen: the day is noted with them, and another day drops them
+const DRAFT_DAY = { 'event||date': () => calDay, 'weight||kg': () => viewDay() };
 function restoreDrafts() {
   const drafts = readJSON(DRAFTS, {});
+  Object.entries(DRAFT_DAY).forEach(([key, day]) => {
+    if (!(key in drafts) || drafts[key + '@'] === day()) return;
+    delete drafts[key]; delete drafts[key + '@'];
+    localStorage.setItem(DRAFTS, JSON.stringify(drafts));
+  });
   document.querySelectorAll('#view form[data-form]').forEach(f => [...f.elements].forEach(el => {
     const v = el.name && drafts[draftKey(f) + el.name];
     if (v !== undefined && v !== '' && el.type !== 'password') el.value = v;
@@ -458,7 +563,8 @@ function dropDrafts(f) {
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset, f = el.closest('form[data-form]');
   if (f && el.name && el.type !== 'password') {
-    localStorage.setItem(DRAFTS, JSON.stringify({ ...readJSON(DRAFTS, {}), [draftKey(f) + el.name]: el.value }));
+    const key = draftKey(f) + el.name;
+    localStorage.setItem(DRAFTS, JSON.stringify({ ...readJSON(DRAFTS, {}), [key]: el.value, ...(DRAFT_DAY[key] && { [key + '@']: DRAFT_DAY[key]() }) }));
   } else if (el.value !== '') { // number boxes save as you type, not only when you tap elsewhere
     if (d.set) set(d.set, Math.max(0, +el.value || 0));
     else if (d.target) set('cfg|' + d.target, { ...get('cfg|' + d.target, {}), target: Math.max(0, +el.value || 0) });
@@ -492,6 +598,33 @@ function refresh() {
   document.querySelectorAll('#view details:not(.fold) > summary').forEach(s => { if (open.includes(s.textContent)) s.parentElement.open = true; });
   pasted.forEach(([id, value]) => { const box = document.getElementById(id); if (box) box.value = value; });
 }
+// A redraw after typing in a box. "change" fires between pressing and releasing whatever is tapped next, so
+// redrawing at once would swallow that click: wait until it has been delivered, then put focus back.
+let pointerIsDown = false;
+document.addEventListener('pointerdown', () => { pointerIsDown = true; }, true);
+['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => { pointerIsDown = false; }, true));
+// how to find the same control again after a redraw
+function sameControl(el) {
+  if (!el || !el.closest('#view')) return '';
+  const data = [...el.attributes].filter(a => a.name.startsWith('data-') && a.name !== 'data-auto').map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+  if (data) return '#view ' + el.tagName + data;
+  const f = el.closest('form[data-form]');
+  return f && el.name ? `#view form[data-form="${f.dataset.form}"] [name="${el.name}"]` : '';
+}
+function redrawLater() {
+  const draw = () => {
+    const again = sameControl(document.activeElement);
+    render();
+    const el = again && document.querySelector(again);
+    if (el) el.focus({ preventScroll: true });
+  };
+  if (!pointerIsDown) return void setTimeout(draw);
+  const released = () => {
+    document.removeEventListener('pointerup', released); document.removeEventListener('pointercancel', released);
+    setTimeout(draw, 50); // the click follows the release
+  };
+  document.addEventListener('pointerup', released); document.addEventListener('pointercancel', released);
+}
 // Sideways chips and scrolling lists, named by their card so a redraw can find them again.
 const scrollers = () => [...document.querySelectorAll('#view .chips, #view .scroll')].map(el => {
   const group = el.closest('.group'), mine = group ? [...group.querySelectorAll('.chips, .scroll')] : [el];
@@ -499,26 +632,34 @@ const scrollers = () => [...document.querySelectorAll('#view .chips, #view .scro
 });
 let shownDay = today();
 function render() {
+  // left open past midnight: a calendar still on "today" moves with it
+  if (shownDay !== today() && calDay === shownDay) { calDay = today(); calMonth = calDay.slice(0, 7); }
   shownDay = today();
   autoWorkout();
   if (tab !== 'gym' && !VIEWS[tab]) tab = 'today';
   const current = PHONE_TABS.includes(tab) ? tab : 'more';
   const late = tasks().filter(t => !t.done && t.due < today()).length;
-  $('#nav').innerHTML = TABS.concat([['more', '', 'More']]).map(([id, , name]) => {
+  const buttons = TABS.concat([['more', '', 'More']]).map(([id, , name]) => {
     const phone = PHONE_TABS.includes(id), cls = phone ? '' : id === 'more' ? 'more' : 'side';
     // on a phone "More" stands in for the screens behind it; on a laptop each has its own entry
     const here = id === 'more' ? current === 'more' : id === tab;
     return `<button class="${cls}" data-tab="${id}" ${here ? 'aria-current="page"' : ''}>${ic(id)}${name}${id === 'school' && late ? `<b class="badge" aria-label="${late} overdue">${late}</b>` : ''}</button>`;
-  }).join('');
+  });
+  // quick add: in the middle of the phone's bar, at the end of the laptop's
+  buttons.splice(phone.matches ? TABS.findIndex(t => t[0] === 'school') : buttons.length, 0,
+    `<button class="navadd" data-openquick="1" aria-label="Quick add">${ic('plus')}</button>`);
+  $('#nav').innerHTML = buttons.join('');
   if (tab === 'today') $('#title').innerHTML = `Today <span>${fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
   else $('#title').textContent = tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];
   $('#gym').hidden = tab !== 'gym';
-  $('#fab').hidden = tab === 'gym';
   $('#view').hidden = tab === 'gym';
   const kept = $('#view').dataset.tab === tab && new Map(scrollers().map(s => [s.name, [s.el.scrollLeft, s.el.scrollTop]]));
   $('#view').dataset.tab = tab;
   if (tab !== 'gym') {
-    $('#view').innerHTML = VIEWS[tab](); restoreDrafts(); foldForms();
+    $('#view').innerHTML = VIEWS[tab](); restoreDrafts();
+    // words brought back into the meal form need their figures again (typed ones stay)
+    document.querySelectorAll('#view form[data-form=meal]').forEach(f => { if (f.elements.name.value || f.elements.items.value) autofill(f); });
+    foldForms(); tickEvents();
     if (kept) scrollers().forEach(s => { if (kept.has(s.name)) [s.el.scrollLeft, s.el.scrollTop] = kept.get(s.name); });
   }
   else showCurrentWeek();
@@ -532,8 +673,22 @@ function showCurrentWeek() {
   if (!w || week < 1 || week > 24 || week === null || gymShown === today()) return;
   gymShown = today(); w.gymOpen(week, DOW[new Date().getDay()]);
 }
-const status = t => { $('#status').textContent = t; };
-function reloadGym() { $('#gym').contentWindow.location.reload(); }
+// The header message. Sync, save, offline and failure texts stay; a brief one (anything else) gives way
+// to the last of those after a few seconds, or on another screen.
+let lasting = '', briefTimer = null;
+function status(t, brief) {
+  clearTimeout(briefTimer); briefTimer = null;
+  if (brief) briefTimer = setTimeout(endBrief, 6000); else lasting = t;
+  $('#status').textContent = t;
+}
+function endBrief() { if (briefTimer) status(lasting); }
+// a reload of our own brings the tracker back to the week and day it was showing
+let gymPlace = null;
+function reloadGym() {
+  const w = gym();
+  gymPlace = gymPlace || (w && w.gymWhere && w.gymWhere()); // two reloads in a row: the first one knew the place
+  $('#gym').contentWindow.location.reload();
+}
 
 // ---- Sync scheduling ----
 // Sends a second after any change, when leaving the app, and checks for the other device's changes
@@ -563,13 +718,15 @@ async function doSync() {
 setInterval(() => {
   if (document.visibilityState !== 'visible') return;
   if (today() !== shownDay && !typing()) refresh(); // left open past midnight: the buttons must mean the new day
+  tickEvents();
+  if (gymReloadDue && !trackerBusy()) { gymReloadDue = false; reloadGym(); }
   if (!running) doSync();
 }, 30000);
 window.addEventListener('pagehide', () => { if (timer) doSync(); });
 
 // ---- Events ----
-async function saveFile(name, text) {
-  const file = new File([text], name, { type: 'application/json' });
+async function saveFile(name, text, type = 'application/json') {
+  const file = new File([text], name, { type });
   if (navigator.canShare && /iPhone|iPad/.test(navigator.userAgent) && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file); a.download = name; a.click();
@@ -591,8 +748,17 @@ document.addEventListener('click', async e => {
   else if (d.need) set(d.need, { ...get(d.need), need: true, got: false });
   else if (d.unneed) set(d.unneed, get(d.unneed).usual ? { ...get(d.unneed), need: false, got: false } : null);
   else if (d.clearbought) list('shop').filter(i => i.need && i.got).forEach(i => set(i.key, i.usual ? { ...get(i.key), need: false, got: false } : null));
-  else if (d.done) set(d.done, d.done.startsWith('mdone|') ? (get(d.done) ? null : { done: true }) : { ...get(d.done), done: !get(d.done).done });
+  else if (d.done) {
+    const item = get(d.done);
+    if (d.done.startsWith('mdone|')) set(d.done, item ? null : { done: true });
+    else if (item.repeat && !item.done) { // ticking a repeat moves it on instead of finishing it
+      const due = nextDue(item.due, item.repeat);
+      offerUndo(`Done. Back ${nice(due)}`);
+      set(d.done, { ...item, due });
+    } else set(d.done, { ...item, done: !item.done });
+  }
   else if (d.del) set(d.del, null);
+  else if (d.nightopen) nightOpen = !nightOpen;
   else if (d.night) { const w = gym(); w.gymToggleNight(programmeWeek(get('cfg|start'), viewDay()), DOW[fromIso(viewDay()).getDay()], d.night); captureGym(); onChange(); }
   else if (d.opengym) { gymShown = today(); gym().gymOpen(programmeWeek(get('cfg|start'), viewDay()), d.opengym); location.hash = 'gym'; return; }
   else if (d.opt) {
@@ -603,7 +769,7 @@ document.addEventListener('click', async e => {
   }
   else if (d.next) { drill = null; picked = null; }
   else if (d.toggle) set('cfg|' + d.toggle, { ...get('cfg|' + d.toggle, {}), on: !metric(METRICS.find(m => m.id === d.toggle)).on });
-  else if (d.sync) { status('Syncing…'); await doSync(); return; }
+  else if (d.sync) { checked = null; status('Syncing…'); await doSync(); return; }
   else if (d.signout) localStorage.removeItem(AUTH_KEY);
   else if (d.backup) {
     captureGym();
@@ -611,7 +777,7 @@ document.addEventListener('click', async e => {
       await saveFile(`life-backup-${today()}.json`, JSON.stringify({ app: 'life', db }));
       localStorage.setItem('life:lastBackup', nice(today()));
       localStorage.setItem('life:lastBackupAt', today());
-    } catch (err) { status('Backup cancelled'); }
+    } catch (err) { status('Backup cancelled', true); }
   }
   else return;
   render();
@@ -620,18 +786,15 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset;
   if (d.viewday) { if (t.value && t.value < '2000') return; pickDay(t.value); }
-  else if (d.set) set(d.set, Math.max(0, +t.value || 0));
-  else if (d.target) set('cfg|' + d.target, { ...get('cfg|' + d.target, {}), target: Math.max(0, +t.value || 0) });
+  else if (d.set) { set(d.set, Math.max(0, +t.value || 0)); return redrawLater(); }
+  else if (d.target) { set('cfg|' + d.target, { ...get('cfg|' + d.target, {}), target: Math.max(0, +t.value || 0) }); return redrawLater(); }
   else if (d.file && t.files[0]) {
     const text = await t.files[0].text();
     try {
       if (d.file === 'minerva') {
-        status(`Loaded ${saveMinerva(text)} Minerva items`);
+        status(`Loaded ${plural(saveMinerva(text), 'Minerva item')}`, true);
       } else if (d.file === 'ics') {
-        const found = parseICS(text, iso(addDays(new Date(), -7)), iso(addDays(new Date(), 200)));
-        if (!text.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar file');
-        set('cal|import', { at: today(), events: found.slice(0, 1500) });
-        status(`Loaded ${found.length} events`);
+        status(`Loaded ${plural(saveCalendarFile(text), 'event')}`, true);
       } else {
         const data = JSON.parse(text);
         if (d.file === 'poker') {
@@ -645,7 +808,7 @@ document.addEventListener('change', async e => {
           if (!w) throw new Error('Gym is still loading, try again');
           w.gymCheck(data);
           if (!data.logs) throw new Error('not a jump tracker backup');
-          if (!confirm(`This gym backup holds ${Object.keys(data.logs).length} logged exercises, saved up to week ${data.week || 1}.\nReplace the gym data on this device with it?`)) { t.value = ''; return; }
+          if (!confirm(`This gym backup holds ${plural(Object.keys(data.logs).length, 'logged exercise')}, saved up to week ${data.week || 1}.\nReplace the gym data on this device with it?`)) { t.value = ''; return; }
           captureGym();
           localStorage.setItem(GYM_KEY, JSON.stringify(data));
           captureGym(); reloadGym(); onChange();
@@ -662,7 +825,7 @@ document.addEventListener('change', async e => {
           }
           persist(); applyGym(); reloadGym(); onChange();
         }
-        status('Loaded');
+        status('Loaded', true);
       }
     } catch (err) { status('Could not load that file: ' + err.message); }
   } else return;
@@ -672,21 +835,23 @@ document.addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, v = Object.fromEntries(new FormData(f)), kind = f.dataset.form;
+  if (f.dataset.barcodeform) return; // foods.js looks it up; a redraw now would drop the keyboard
   // with no date picked, a day typed at the end of the title is used
   if ((kind === 'todo' || kind === 'school') && !v.due) {
     const typed = readDate(v.title);
     if (typed.date) { v.title = typed.title; v.due = typed.date; }
     else if (kind === 'school') return toast('Add a date, or end the title with a day such as fri.');
   }
+  if (kind === 'todo' && v.repeat && !v.due) v.due = today();
   dropDrafts(f);
   if (kind === 'minerva') {
     set('cfg|minerva', v.url.trim());
-    if (!auth()) status('Link saved. It refreshes once sync is set up.');
+    if (!auth()) status('Link saved. It refreshes once sync is set up.', true);
     else await refreshMinerva(true);
   }
   else if (kind === 'apple') {
     set('cfg|apple', [...new Set([...calendarLinks(), ...v.url.split(/\s+/).filter(Boolean)])].join('\n'));
-    if (!auth()) status('Link saved. It refreshes once sync is set up.');
+    if (!auth()) status('Link saved. It refreshes once sync is set up.', true);
     else await refreshLinked(true);
   }
   else if (kind === 'weight') set('weight|' + viewDay(), { kg: +v.kg });
@@ -698,7 +863,7 @@ document.addEventListener('submit', async e => {
   }
   else if (kind === 'school') set('school|' + newId(), { title: v.title, course: v.course, due: v.due, done: false });
   else if (kind === 'event') set('event|' + newId(), { title: v.title, date: v.date, time: v.time });
-  else if (kind === 'todo') set('todo|' + newId(), { title: v.title, due: v.due, done: false });
+  else if (kind === 'todo') set('todo|' + newId(), { title: v.title, due: v.due, done: false, ...(v.repeat && { repeat: v.repeat }) });
   else if (kind === 'study') {
     // quick add has a Uni button; everything else is poker study
     if (e.submitter && e.submitter.value === 'uni') set('uni|' + newId(), { date: today(), min: +v.min });
@@ -718,9 +883,25 @@ document.addEventListener('submit', async e => {
   render();
 });
 
+// The header countdown opens the timer's card. Its data-goto has already picked the phone's Study group.
+let afterShow = null;
+// go to a screen (or redraw it), then scroll to something on it
+function showScreen(view, then) {
+  if (location.hash === '#' + view) { render(); then(); }
+  else { afterShow = then; location.hash = view; }
+}
+const scrollToTimer = () => { const c = document.querySelector('#view .group.focus'); if (c) c.scrollIntoView(); };
+$('#focuspill')?.addEventListener('click', () => setTimeout(() => { // after data-goto is saved
+  const f = focusState();
+  if (!f) return;
+  showScreen(f.kind === 'poker' ? 'poker' : 'school', scrollToTimer);
+}));
 window.addEventListener('hashchange', () => {
   if (!['', 'today', 'health', 'food'].includes(location.hash.slice(1))) pickedDay = null; // other screens always mean today
-  const go = () => { tab = location.hash.slice(1); render(); window.scrollTo(0, 0); };
+  const go = () => {
+    tab = location.hash.slice(1); endBrief(); render(); window.scrollTo(0, 0);
+    if (afterShow) { const then = afterShow; afterShow = null; then(); }
+  };
   // a short cross-fade where the browser can do it
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go).ready.catch(() => {}); // a quick second tap skips the fade
   else go();
@@ -732,7 +913,12 @@ window.addEventListener('storage', e => {
 });
 window.addEventListener('online', doSync);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!typing() || today() !== shownDay) refresh(); doSync().then(() => { refreshMinerva(); refreshLinked(); }); } else { if (captureGym() || timer) doSync(); } });
-$('#gym').addEventListener('load', () => { gymShown = ''; captureGym(); if (['today', 'gym', 'health'].includes(tab)) render(); });
+$('#gym').addEventListener('load', () => {
+  const place = gymPlace, w = gym();
+  gymPlace = null;
+  if (place && place.tab && w) w.gymOpen(place.week, place.tab);
+  else gymShown = '';
+  captureGym(); if (['today', 'gym', 'health'].includes(tab)) render(); });
 
 // First run: a few starting links, with u = 1 so anything from another device wins.
 [['gto', 'poker', 'GTO Wizard', 'https://app.gtowizard.com/'], ['minerva', 'school', 'Minerva', 'https://minerva.leeds.ac.uk/']].forEach(([id, group, name, url]) => {

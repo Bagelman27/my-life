@@ -27,18 +27,60 @@ async function focusAwake(on) {
     if (focusState() && (!focusLock || focusLock.released)) focusLock = lock; else await lock.release();
   } catch (e) { /* low battery or a hidden page: the timer still works */ }
 }
+// ---- Chime when the time is up: iPhones cannot vibrate. No sound file, and audio errors are ignored. ----
+let focusAudio = null;
+// iOS only lets sound start from a tap: called on Start, and on taps while a timer runs (after a reload, or a call)
+function focusUnlock() {
+  try {
+    focusAudio = focusAudio || new (window.AudioContext || window.webkitAudioContext)();
+    if (focusAudio.state !== 'running') focusAudio.resume().catch(() => {});
+  } catch (e) { /* no sound on this device */ }
+}
+['click', 'touchend'].forEach(type => document.addEventListener(type, () => { if (focusState()) focusUnlock(); }, true));
+// two rising notes; end: when the timer ran out. More than a minute ago is old news, so stay quiet.
+function focusChime(end) {
+  const late = () => Date.now() - end > 60000;
+  if (!focusAudio || late()) return;
+  const play = () => {
+    if (late()) return; // resume can wait for a tap much later
+    try {
+      [660, 880].forEach((pitch, i) => {
+        const o = focusAudio.createOscillator(), g = focusAudio.createGain(), at = focusAudio.currentTime + i * 0.25;
+        o.frequency.value = pitch;
+        g.gain.setValueAtTime(0.3, at);
+        g.gain.exponentialRampToValueAtTime(0.001, at + 0.4);
+        o.connect(g); g.connect(focusAudio.destination);
+        o.start(at); o.stop(at + 0.4);
+      });
+    } catch (e) { /* the toast still says it finished */ }
+  };
+  try { focusAudio.state === 'running' ? play() : focusAudio.resume().then(play, () => {}); } catch (e) { /* as above */ }
+}
+// The countdown in the page header, on every screen. Its label stays the same, so the ticking is not read out.
+function focusPill() {
+  const f = focusState(), pill = document.getElementById('focuspill');
+  if (!pill) return; // an older index.html, half-way through an update
+  pill.hidden = !f;
+  if (!f) return;
+  pill.textContent = `${FOCUS_KINDS[f.kind]} ${focusClock(f, Date.now())}`;
+  pill.setAttribute('aria-label', `${FOCUS_KINDS[f.kind]} focus timer, open`);
+  if (f.kind === 'poker') pill.dataset.goto = 'poker|Study'; else delete pill.dataset.goto;
+}
 function focusStart(values) {
   const custom = String(values.custom || '').trim(), mins = custom ? Number(custom) : Number(values.length);
   if (!Number.isInteger(mins) || mins < 1 || mins > 240) return toast('Choose a length from 1 to 240 minutes.');
   if (!FOCUS_KINDS[values.kind] || focusState()) return;
   localStorage.setItem(FOCUS_KEY, JSON.stringify({ kind: values.kind, start: Date.now(), mins }));
+  focusUnlock();
   focusAwake(true);
+  focusPill();
 }
 function focusFinish() {
   const f = focusState();
   if (!f) return;
   localStorage.removeItem(FOCUS_KEY);
   focusAwake(false);
+  focusPill();
   const min = focusMinutes(f, Date.now()), date = iso(new Date(Math.min(Date.now(), f.start + f.mins * 60000)));
   if (!min) return toast('Stopped before a minute, so nothing was logged.');
   const key = (f.kind === 'poker' ? 'study' : 'uni') + '|f' + f.start;
@@ -47,10 +89,12 @@ function focusFinish() {
 }
 function focusTick() {
   const f = focusState(), shown = document.querySelector('[data-focusleft]');
+  focusPill();
   if (!f) { if (shown) render(); return; } // finished in another tab
   if (Date.now() >= f.start + f.mins * 60000) {
     focusFinish();
     if (navigator.vibrate) navigator.vibrate(300);
+    focusChime(f.start + f.mins * 60000);
     if (!typing()) render();
   } else if (shown) shown.textContent = focusClock(f, Date.now());
 }
@@ -248,11 +292,7 @@ document.addEventListener('change', e => {
   if (t.matches('[data-currency]')) { set('cfg|currency', t.value); render(); }
   else if (t.matches('[data-score]')) {
     setScore(t.dataset.score, +t.dataset.i, t.value);
-    setTimeout(() => { // after focus has moved on, so the next box keeps it
-      const at = document.activeElement.dataset, score = at.score, i = at.i;
-      render();
-      if (score) document.querySelector(`[data-score="${score}"][data-i="${i}"]`).focus();
-    });
+    redrawLater(); // after the tap that moved on, so it is not lost and the next box keeps focus
   }
 });
 
@@ -265,7 +305,7 @@ function reviewCard() {
   const stat = (label, n) => `<div class="row"><span class="grow">${label}</span><strong class="${n < 0 ? 'late' : ''}">${gbp(n)}</strong></div>`;
   return card('Poker Review bankroll', `<div class="big">${gbp(b.bankroll)}</div>${stat('Online', b.online)}${stat('Live', b.live)}
     ${chart((b.line || []).filter(p => isDay(p.x)).map(p => ({ x: p.x, y: +p.y || 0 })), '£')}
-    ${(b.sessions || []).slice(0, 8).map(s => `<div class="row"><span class="grow">${esc(s.where)} ${esc(s.stake)}<br><span class="muted">${isDay(s.date) ? nice(s.date) : 'No date'}, ${+s.hours || 0} h${s.hands ? `, ${+s.hands} hands` : ''}</span></span><span class="${s.result < 0 ? 'late' : ''}">${gbp(s.result)}</span></div>`).join('')}${link}`);
+    ${(b.sessions || []).slice(0, 8).map(s => `<div class="row"><span class="grow">${esc(s.where)} ${esc(s.stake)}<br><span class="muted">${isDay(s.date) ? nice(s.date) : 'No date'}, ${+s.hours || 0} h${s.hands ? `, ${plural(+s.hands, 'hand')}` : ''}</span></span><span class="${s.result < 0 ? 'late' : ''}">${gbp(s.result)}</span></div>`).join('')}${link}`);
 }
 // the browser keeps the picked file's handle in its own small database
 const handleStore = (mode, run) => new Promise((done, fail) => {

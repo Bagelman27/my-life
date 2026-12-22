@@ -61,11 +61,13 @@ document.addEventListener('click', e => {
   if (d.newmeal) { builderOpen = true; location.hash = 'food'; }
   if (d.yesterday) {
     eatenOn(iso(addDays(fromIso(viewDay()), -1))).forEach(m => eat(m, viewDay()));
-    render(); status('Added what you ate the day before');
+    render(); status('Added what you ate the day before', true);
   }
   if (sheet().open && (d.closequick || d.newmeal || d.eat || d.add)) sheet().close();
 });
 document.addEventListener('submit', () => { if (sheet().open) sheet().close(); });
+// adding something redraws the nav, so the + that opened the sheet is gone: put focus on the new one
+sheet().addEventListener('close', () => { if (document.activeElement === document.body) document.querySelector('#nav .navadd').focus({ preventScroll: true }); });
 
 // Drag the sheet down by its top to close it (phone layout only).
 let pull = null;

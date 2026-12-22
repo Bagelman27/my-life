@@ -49,6 +49,10 @@ h1{font-size:1.05rem;margin:0;font-weight:700;color:var(--muted)}
 .xmenu{display:grid;gap:6px;margin-top:8px}
 .xmenu .btn{min-height:44px}
 .collapsed .ex>:not(.xhead){display:none}
+/* rest time picker: one quiet line. 1rem stops iPhone zooming in on it */
+.rest{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.86rem}
+.rest select{width:auto;min-height:44px;border:0;padding:0 4px;background:transparent!important;color:var(--muted);font-size:1rem}
+.rest option{background:var(--surface);color:var(--ink)}
 .exname{background:none;border:0;padding:0;color:var(--ink);text-align:left;font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer;text-decoration:underline dotted var(--line);text-underline-offset:4px}
 .rx{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.1rem;white-space:nowrap}
 .sub{color:var(--muted);font-size:.86rem;margin:2px 0 0}
@@ -728,6 +732,42 @@ function tabsHTML(w, ss) {
     + `<button class="tab" role="tab" data-tab="tests" aria-selected="${state.tab === 'tests'}">Tests</button>`;
 }
 
+// ---- Rest times ----
+// custom.rest holds seconds by exercise name (0 is off); custom.restAll is the default. Both sync with custom.
+// old: the single length this device saved before, used until a default is chosen.
+const REST_TIMES = [...Array.from({ length: 12 }, (_, i) => (i + 1) * 15), 210, 240, 270, 300, 360, 480, 600];
+const restAll = (old = localStorage.getItem('rest:secs')) => (state.custom && state.custom.restAll) || +old || 120;
+const restOwn = name => { const r = (state.custom && state.custom.rest) || {}; return Object.prototype.hasOwnProperty.call(r, name) ? r[name] : undefined; };
+const restOf = (name, old) => restOwn(name) ?? restAll(old);
+const restTime = secs => Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+// a saved length that is not one of the usual ones is listed too
+function restOptions(chosen) {
+  const times = chosen > 0 && !REST_TIMES.includes(chosen) ? [...REST_TIMES, chosen].sort((a, b) => a - b) : REST_TIMES;
+  return times.map(t => `<option value="${t}" ${t === chosen ? 'selected' : ''}>${restTime(t)}</option>`).join('');
+}
+// secs: null goes back to the default
+function setRest(name, secs) {
+  const rest = state.custom.rest = { ...state.custom.rest };
+  if (secs === null) delete rest[name]; else rest[name] = secs;
+}
+// Self-check, run restCheck() in the console. Uses a throwaway state and saves nothing.
+function restCheck() {
+  const real = state;
+  try {
+    state = { ...real, custom: { added: [], removed: [], edits: [] } };
+    const plain = restOf('squat', null) === 120 && restOf('squat', '150') === 150 && restOf('constructor', null) === 120;
+    state.custom.restAll = 90;
+    const all = restOf('squat', '150') === 90;
+    setRest('squat', 180); setRest('curl', 0);
+    const own = restOf('squat') === 180 && restOf('curl') === 0 && restOf('bench') === 90;
+    setRest('curl', null);
+    window.gymCheck(state); window.gymCheck({ custom: { added: [], removed: [] } });
+    const rejected = [{ rest: { a: -1 } }, { rest: { a: 1801 } }, { rest: { a: 1.5 } }, { rest: [] }, { restAll: 0 }, { restAll: '90' }]
+      .every(c => { try { window.gymCheck({ custom: c }); return false; } catch (e) { return true; } });
+    return plain && all && own && restOf('curl') === 90 && rejected;
+  } finally { state = real; }
+}
+
 function exHTML(w, k, ex) {
   const key = `${w}|${k}|${slug(ex.name)}`;
   const log = state.logs[key] || [];
@@ -764,7 +804,9 @@ function exHTML(w, k, ex) {
   }
   const menu = ui.menu !== key ? '' : `<div class="xmenu">${[['reorder', 'Reorder exercises'], ['swap', 'Swap exercise'], ['change', 'Change sets, reps or weight'], ['remove', 'Remove exercise']].map(([v, t]) => `<button class="btn" data-do="${v}">${t}</button>`).join('')}</div>`;
   const head = `<div class="xhead"><button class="handle" aria-label="Move ${esc(ex.name)}">⠿</button><div class="xtitle"><button class="exname" data-hist="${esc(ex.name)}" aria-expanded="${ui.open.has(ex.name)}">${esc(ex.name)}</button><span class="rx">${esc(rxLabel(ex))}</span></div><button class="more" data-menu="${key}" aria-label="Options for ${esc(ex.name)}" aria-expanded="${ui.menu === key}">⋯</button></div>`;
-  return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}" data-id="${esc(ex.id)}">${head}${menu}${sub}${hintHTML}<div class="sets">${rows}</div>${plates}${hist}</section>`;
+  const own = restOwn(slug(ex.name));
+  const rest = `<label class="rest">Rest<select data-restfor="${slug(ex.name)}" aria-label="Rest after each set of ${esc(ex.name)}"><option value="">Default (${restTime(restAll())})</option><option value="0" ${own === 0 ? 'selected' : ''}>Off</option>${restOptions(own)}</select></label>`;
+  return `<section class="ex ${complete ? 'complete' : ''}" data-card="${key}" data-id="${esc(ex.id)}">${head}${menu}${rest}${sub}${hintHTML}<div class="sets">${rows}</div>${plates}${hist}</section>`;
 }
 
 function testsHTML() {
@@ -801,7 +843,7 @@ function editText(e) {
   const parts = e.changes.map(c => {
     const week = c.only ? ` (week ${e.from} only)` : '';
     if (c.gone) return `${c.was} removed${week}`;
-    const d = [c.sets != null && `${c.sets} sets${half && !c.only ? ` (${Math.ceil(c.sets / 2)} in ${half} weeks)` : ''}`, c.reps != null && `${Array.isArray(c.reps) ? c.reps.join('-') : c.reps} ${unit(c.was)}`,
+    const d = [c.sets != null && `${c.sets} ${c.sets === 1 ? 'set' : 'sets'}${half && !c.only ? ` (${Math.ceil(c.sets / 2)} in ${half} weeks)` : ''}`, c.reps != null && `${Array.isArray(c.reps) ? c.reps.join('-') : c.reps} ${unit(c.was)}`,
       c.kg !== undefined && (c.kg === null ? 'app suggests the weight' : `${c.kg} kg`)].filter(Boolean).join(', ');
     return (c.as ? `${c.was} swapped for ${c.as}${d ? ` (${d})` : ''}` : `${c.was}: ${d}`) + week;
   });
@@ -1102,6 +1144,7 @@ function render() {
     if (ui.menu && !ui.menu.startsWith(nk + '|')) ui.menu = null;
     const saved = sv ? `<div class="editbar" role="status"><span>${sv.once ? 'Changed this workout only' : `Changed every ${DAY[sv.day]} from week ${sv.w}`}</span><button class="btn small" data-savedundo="1">Undo</button></div>` : '';
     body = `${saved}<div class="shead"><h2 class="stitle cond">${esc(s.title)}</h2><button class="btn small" data-workout="1">Edit workout</button></div>${s.intro ? `<p class="intro">${esc(s.intro)}</p>` : ''}${s.list.length ? `<div class="exlist">${s.list.map(ex => exHTML(w, state.tab, ex)).join('')}</div>` : '<p class="intro">No exercises in this session. Tap Edit workout to add some.</p>'}${changesHTML(w, state.tab)}
+      <label class="rest">Default rest<select data-restall="1" aria-label="Default rest">${restOptions(restAll())}</select></label>
       <div class="notes"><label for="note">Session notes</label><textarea id="note" data-note="${nk}" placeholder="How did it feel? Anything to change next week?">${esc(state.notes[nk])}</textarea></div>`;
   }
   document.getElementById('app').innerHTML = `
@@ -1196,6 +1239,13 @@ function markCard(key) {
 }
 
 const app = document.getElementById('app');
+// ticking a set, by tap or by typing, logs the grey figure in any box left empty
+const logPrefill = (row, s) => row.querySelectorAll('input[data-prefill]').forEach(input => {
+  if (s[input.dataset.f] === '' && input.placeholder !== '') s[input.dataset.f] = input.value = input.placeholder;
+});
+// the tick that typing has just set: a tap on it straight away confirms it instead of unticking
+let autoTick = null;
+document.addEventListener('pointerdown', e => { if (e.target !== autoTick) autoTick = null; }, true);
 app.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (ui.draft) return editInput(t);
@@ -1206,6 +1256,8 @@ app.addEventListener('input', e => {
       s.d = true;
       const btn = t.parentElement.querySelector('.tk');
       btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true');
+      logPrefill(t.parentElement, s);
+      autoTick = btn; t.dataset.rest = '1'; // the rest starts when the box is left, not on the first figure
       markCard(d.k);
     }
     save();
@@ -1217,7 +1269,21 @@ app.addEventListener('input', e => {
   } else if (d.note) { state.notes[d.note] = t.value; save(); }
   else if (d.test) { const [id, f] = d.test.split('.'); (state.tests[id] = state.tests[id] || {})[f] = t.value.trim(); save(); }
 });
+// the rest owed to a set that was ticked by typing
+function restOwed(row, key) {
+  const box = row.querySelector('input[data-rest]');
+  if (!box) return;
+  delete box.dataset.rest;
+  if ((state.logs[key] || [])[+box.dataset.i]?.d) startRest(restOf(key.split('|')[2]));
+}
 app.addEventListener('change', e => {
+  const d = e.target.dataset;
+  if (d.f && d.rest) restOwed(e.target.parentElement, d.k);
+  if (d.restfor !== undefined) { setRest(d.restfor, e.target.value === '' ? null : +e.target.value); save(); }
+  if (d.restall) {
+    state.custom.restAll = +e.target.value; save();
+    app.querySelectorAll('select[data-restfor] option[value=""]').forEach(o => { o.textContent = `Default (${restTime(restAll())})`; });
+  }
   if (e.target.dataset.test) setTimeout(() => { // after focus has moved on, so the next box keeps the keyboard
     const at = document.activeElement.dataset.test;
     render();
@@ -1231,7 +1297,7 @@ app.addEventListener('change', e => {
         window.gymCheck(saved);
         if (!('logs' in saved)) throw new Error('bad');
         e.target.value = '';
-        if (!confirm(`This backup holds ${Object.keys(saved.logs).length} logged exercises, saved up to week ${saved.week || 1}.\nReplace your gym data with it?`)) return;
+        if (!confirm(`This backup holds ${Object.keys(saved.logs).length} logged ${Object.keys(saved.logs).length === 1 ? 'exercise' : 'exercises'}, saved up to week ${saved.week || 1}.\nReplace your gym data with it?`)) return;
         applySaved(saved); save(); render(); setStatus('Backup restored');
       } catch (err) { setStatus('That file isn\u2019t a tracker backup'); }
     };
@@ -1286,14 +1352,14 @@ app.addEventListener('click', async e => {
     t.classList.toggle('on', state.nightly[d.night]); t.setAttribute('aria-pressed', String(state.nightly[d.night]));
     refreshTabs(); save();
   }
+  else if (d.tick && t === autoTick) { autoTick = null; restOwed(t.parentElement, d.k); } // already ticked
   else if (d.tick) {
     const s = ensureLog(d.k, +d.n)[+d.i]; s.d = !s.d;
     // done before: ticking an empty box logs the grey figure in it
-    if (s.d) t.parentElement.querySelectorAll('input[data-prefill]').forEach(input => {
-      if (s[input.dataset.f] === '' && input.placeholder !== '') s[input.dataset.f] = input.value = input.placeholder;
-    });
+    if (s.d) logPrefill(t.parentElement, s);
+    t.parentElement.querySelectorAll('input[data-rest]').forEach(input => delete input.dataset.rest);
     t.classList.toggle('on', s.d); t.setAttribute('aria-pressed', String(s.d));
-    markCard(d.k); save(); s.d ? startRest() : stopRest();
+    markCard(d.k); save(); s.d ? startRest(restOf(d.k.split('|')[2])) : stopRest();
   }
   else if (d.fill) { const kgs = String(d.kg).split(','); ensureLog(d.fill, +d.n).forEach((s, i) => { if (s.w === '') s.w = kgs[i] ?? kgs[kgs.length - 1]; }); save(); render(); }
   else if (d.platesfor) { ui.plates.has(d.platesfor) ? ui.plates.delete(d.platesfor) : ui.plates.add(d.platesfor); render(); document.querySelector(`[data-platesfor="${CSS.escape(d.platesfor)}"]`).focus({ preventScroll: true }); }
@@ -1338,7 +1404,6 @@ function applySaved(saved) {
 <script>
 // rest timer: starts when a set is ticked. It counts to a fixed end time, so it stays right after the screen sleeps.
 let restEnd = 0, restTick = null, restSound = null;
-const restLength = () => +localStorage.getItem('rest:secs') || 120;
 function restBar() {
   let bar = document.getElementById('rest');
   if (bar) return bar;
@@ -1348,7 +1413,7 @@ function restBar() {
     const by = e.target.dataset.rest; if (by === undefined) return;
     e.stopPropagation();
     if (+by === 0) return stopRest();
-    localStorage.setItem('rest:secs', Math.max(15, restLength() + +by));
+    // changes this countdown only, not the saved length
     restEnd = Math.max(restEnd, Date.now()) + +by * 1000; runRest();
   });
   document.body.append(bar);
@@ -1384,14 +1449,17 @@ function drawRest() {
   if (restSound) { const o = restSound.createOscillator(); o.connect(restSound.destination); o.frequency.value = 880; o.start(); o.stop(restSound.currentTime + 0.3); }
   setTimeout(() => { if (Date.now() >= restEnd) stopRest(); }, 5000);
 }
-function startRest() {
+function startRest(secs) {
+  if (!secs) return stopRest(); // rest is off for this exercise
   try { restSound = restSound || new (window.AudioContext || window.webkitAudioContext)(); restSound.resume(); } catch (e) { restSound = null; }
-  restEnd = Date.now() + restLength() * 1000;
+  restEnd = Date.now() + secs * 1000;
   restBar().hidden = false;
   restBar().querySelector('span').textContent = '';
   runRest();
 }
 function stopRest() { clearInterval(restTick); restEnd = 0; restBar().hidden = true; keepAwake(false); }
+// for the dashboard: true while a reload would lose something (an edit, a rest countdown, the keyboard)
+window.gymBusy = () => !!ui.draft || !!restEnd || !!(document.activeElement && document.activeElement.matches('input, textarea, select'));
 
 // stepper: tap a set number to change its figures with - and +, no keyboard needed
 const STEPS = { kg: 2.5, cm: 2.5, reps: 1, sec: 5 };
@@ -1479,10 +1547,13 @@ window.gymCheck = s => {
     && map(s.nightly, v => typeof v === 'boolean')
     && map(s.tests, t => obj(t) && Object.values(t).every(cell))
     && (s.week === undefined || (Number.isInteger(s.week) && s.week >= 1 && s.week <= 24))
-    && (s.custom === undefined || (obj(s.custom) && rows(s.custom.added, named) && rows(s.custom.removed, named) && rows(s.custom.edits, edit)))
+    && (s.custom === undefined || (obj(s.custom) && rows(s.custom.added, named) && rows(s.custom.removed, named) && rows(s.custom.edits, edit)
+      && map(s.custom.rest, v => Number.isInteger(v) && v >= 0 && v <= 1800)
+      && (s.custom.restAll === undefined || (Number.isInteger(s.custom.restAll) && s.custom.restAll >= 15 && s.custom.restAll <= 1800))))
     && rows(s.customNight, named))) throw new Error('the gym data in it is damaged');
 };
 window.gymFlush = () => { if (dirty || saveTimer) writeNow(); };
+window.gymWhere = () => ({ week: state.week, tab: state.tab });
 window.gymOpen = (week, day) => {
   if (ui.draft && buildEdit(ui.draft, true)) return; // don't throw away unsaved changes
   ui.draft = null; closeStepper(); state.week = week; state.tab = day.toLowerCase(); render();

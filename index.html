@@ -18,7 +18,7 @@
 <body>
 <nav id="nav" aria-label="Sections"></nav>
 <div id="page">
-  <header><h1 id="title"></h1><span id="status" aria-live="polite"></span></header>
+  <header><h1 id="title"></h1><span id="status" aria-live="polite"></span><button type="button" id="focuspill" hidden></button><button type="button" id="findbtn" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button></header>
   <main id="view"></main>
   <iframe id="gym" src="gym.html" title="Gym tracker" hidden></iframe>
 </div>
@@ -26,12 +26,14 @@
 <script src="health.js"></script>
 <script src="meals.js"></script>
 <script src="foods.js"></script>
-<button id="fab" data-openquick="1" aria-label="Quick add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <dialog id="quick" aria-label="Quick add"></dialog>
+<dialog id="search" aria-label="Search"><div class="findhead"><input type="search" id="findq" placeholder="Search" aria-label="Search" autocomplete="off" autocapitalize="off"><button type="button" class="icon" data-closesearch="1" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="findresults"></div></dialog>
 <script src="extras.js"></script>
 <script src="polish.js"></script>
 <script src="autofill.js"></script>
 <script src="tools.js"></script>
+<script src="find.js"></script>
+<script src="remind.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
