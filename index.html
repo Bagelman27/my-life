@@ -12,13 +12,14 @@
 <link rel="icon" href="icon-180.png">
 <style>svg.ic{max-width:28px;max-height:28px}</style>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="widgets.css">
 <title>My Life dashboard</title>
 <script src="look.js"></script>
 </head>
 <body>
 <nav id="nav" aria-label="Sections"></nav>
 <div id="page">
-  <header><h1 id="title"></h1><span id="status" aria-live="polite"></span><button type="button" id="focuspill" hidden></button><button type="button" id="findbtn" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button></header>
+  <header><h1 id="title"></h1><span id="status" aria-live="polite"></span><button type="button" id="focuspill" hidden></button><button type="button" id="designbtn" hidden></button><button type="button" id="findbtn" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button></header>
   <main id="view"></main>
   <iframe id="gym" src="gym.html" title="Gym tracker" hidden></iframe>
 </div>
@@ -34,6 +35,7 @@
 <script src="tools.js"></script>
 <script src="find.js"></script>
 <script src="remind.js"></script>
+<script src="widgets.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

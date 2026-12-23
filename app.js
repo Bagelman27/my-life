@@ -553,6 +553,7 @@ function onToday(live) {
 // Mutes what has ended and labels what is current or next, without redrawing the screen.
 function tickEvents() {
   if (today() !== shownDay) return; // the redraw for the new day does it
+  widgetsTick();
   const rows = [...document.querySelectorAll('#view .row[data-at]')], now = new Date();
   const states = eventClock(rows.map(r => ({ time: r.dataset.at, end: r.dataset.end })), `${pad(now.getHours())}:${pad(now.getMinutes())}`);
   rows.forEach((row, i) => {
@@ -603,6 +604,7 @@ function phoneToday(d, day, open) {
 function todayView() {
   const d = today(), day = viewDay(), open = todos().filter(t => !t.done && !(t.repeat && t.due > d)); // a repeat waits for its day
   if (phone.matches) return phoneToday(d, day, open);
+  if (widgetsOn()) return widgetToday(d, day, open);
   return `${dayBar()}${day === d ? summaryLine() : ''}${hero(day)}${weekCard(true)}${day === d ? bestsCard() : ''}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
     <div>${todaysMeals()}${onToday(day === d)}
     ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
@@ -745,6 +747,14 @@ function render() {
   $('#nav').innerHTML = buttons.join('');
   if (tab === 'today') $('#title').innerHTML = `Today <span>${fromIso(today()).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
   else $('#title').textContent = tab === 'more' ? 'More' : TABS.find(t => t[0] === tab)[2];
+  // laptop only: swap between the two designs of this screen
+  const swap = $('#designbtn');
+  if (swap) { // an older index.html, half-way through an update, has no button
+    swap.hidden = tab !== 'today' || phone.matches;
+    if (swap.hidden) delete swap.dataset.look; // so Settings finds its own button
+    else swap.dataset.look = `design:${widgetsOn() ? 'classic' : 'widgets'}`;
+    swap.textContent = widgetsOn() ? 'Classic design' : 'Widgets design';
+  }
   $('#gym').hidden = tab !== 'gym';
   $('#view').hidden = tab === 'gym';
   const kept = $('#view').dataset.tab === tab && new Map(scrollers().map(s => [s.name, [s.el.scrollLeft, s.el.scrollTop]]));
@@ -754,6 +764,7 @@ function render() {
     // words brought back into the meal form need their figures again (typed ones stay)
     document.querySelectorAll('#view form[data-form=meal]').forEach(f => { if (f.elements.name.value || f.elements.items.value) autofill(f); });
     foldForms(); tickEvents();
+    if (tab === 'today' && widgetsOn()) widgetsReady();
     if (kept) scrollers().forEach(s => { if (kept.has(s.name)) [s.el.scrollLeft, s.el.scrollTop] = kept.get(s.name); });
   }
   else showCurrentWeek();

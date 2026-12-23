@@ -223,7 +223,7 @@ function lastBackupDay() {
   return iso(read);
 }
 // Only things that are true right now; the card disappears when there are none.
-function alertsCard(gymSaid) {
+function alertRows(gymSaid) {
   const d = today(), rows = [];
   // with no sync, the backup file is the only other copy (u = 1 marks the starting links)
   if (!auth() && Object.values(db).some(r => r.v !== null && r.u > 1)) {
@@ -249,6 +249,10 @@ function alertsCard(gymSaid) {
   const target = metric(METRICS.find(m => m.id === 'sleep')), nightsLogged = points('sleep', 7);
   const average = nightsLogged.reduce((s, p) => s + p.y, 0) / (nightsLogged.length || 1);
   if (target.on && nightsLogged.length >= 3 && average < target.target * 0.9) rows.push(linkRow('health', `Sleep is averaging ${average.toFixed(1)} h this week`, '', 'Log'));
+  return rows;
+}
+function alertsCard(gymSaid) {
+  const rows = alertRows(gymSaid);
   return rows.length ? card('Needs attention', rows.join(''), 'alerts') : '';
 }
 

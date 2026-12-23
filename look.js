@@ -11,7 +11,7 @@ const LOOK_BGS = {
   plum: ['Plum', '#170b1e'], slate: ['Slate', '#15171b'], light: ['Light', '#f2f2f6']
 };
 const LOOK_CARDS = [['trends', 'Trends'], ['activity', 'Activity'], ['due', 'Due next'], ['meals', 'Meals today'], ['todos', 'Things to do'], ['also', 'Also']];
-let look = { accent: 'purple', bg: 'black', custom: '#1d2a3a', size: 'normal', cards: 'glass', hide: [], photo: '' };
+let look = { accent: 'purple', bg: 'black', custom: '#1d2a3a', size: 'normal', cards: 'glass', design: 'classic', hide: [], photo: '' };
 try { look = { ...look, ...JSON.parse(localStorage.getItem(LOOK_KEY)) }; } catch (e) { /* keep the default */ }
 
 // ---- Colour sums (WCAG contrast) ----
@@ -28,11 +28,17 @@ function lookReadable(colour, surfaces, min, toward) {
   return toward;
 }
 
+// The Widgets design (widgets.js) is only for a laptop-sized window.
+const lookWide = matchMedia('(min-width:800px)');
+const lookWidgets = l => l.design === 'widgets' && lookWide.matches;
+
 // Every colour the app and the gym tracker use, worked out from the background.
 function lookPalette(l) {
-  const [, hue, second] = LOOK_ACCENTS[l.accent] || LOOK_ACCENTS.purple;
+  // with nothing else chosen, Widgets has colours of its own: lavender and mint on a violet black
+  const own = lookWidgets(l) && lookIsDefault(l);
+  const [, hue, second] = own ? ['', '#8b73f0', '#86e5ac'] : LOOK_ACCENTS[l.accent] || LOOK_ACCENTS.purple;
   const photo = l.bg === 'photo' && !!l.photo;
-  const base = photo ? '#0d0d11' : l.bg === 'custom' ? l.custom : (LOOK_BGS[l.bg] || LOOK_BGS.black)[1];
+  const base = own ? '#0c0b11' : photo ? '#0d0d11' : l.bg === 'custom' ? l.custom : (LOOK_BGS[l.bg] || LOOK_BGS.black)[1];
   const light = lookContrast(base, '#000000') > lookContrast(base, '#ffffff');
   const toward = light ? '#000000' : '#ffffff';
   // cards step away from the background, but never so far that text stops reading on them
@@ -54,7 +60,7 @@ function lookPalette(l) {
     vars: {
       '--bg': base, '--panel': panel, '--fill': fill, '--ink': ink,
       '--muted': read(lookMix(ink, base, 0.38)), '--line': lookMix(base, ink, 0.17), '--ring': lookMix(base, ink, 0.34),
-      '--accent': accent, '--accent-ink': onTop(accent), '--accent-soft': read(lookMix(hue, '#ffffff', 0.35)),
+      '--accent': accent, '--accent-ink': onTop(accent), '--accent-soft': read(lookMix(hue, '#ffffff', 0.35)), '--on-soft': onTop(read(lookMix(hue, '#ffffff', 0.35))),
       '--soft': lookReadable(lookMix(base, accent, 0.32), [ink], 4.5, base),
       '--lime': good, '--good': good, '--on-good': onTop(good), '--bad': bad, '--on-bad': onTop(bad),
       '--solid': solid, '--solid-ink': solidInk, '--solid-accent': lookReadable(accent, [solid], 4.5, solidInk),
@@ -69,7 +75,7 @@ function lookPalette(l) {
 const lookIsDefault = l => l.accent === 'purple' && (l.bg === 'black' || (l.bg === 'photo' && !l.photo));
 
 function lookApply(l = look) {
-  const root = document.documentElement, p = lookPalette(l), plain = lookIsDefault(l);
+  const root = document.documentElement, p = lookPalette(l), plain = lookIsDefault(l) && !lookWidgets(l);
   // the default look is style.css as written, so nothing is overridden
   for (const [k, v] of Object.entries(p.vars)) plain ? root.style.removeProperty(k) : root.style.setProperty(k, v);
   root.style.colorScheme = p.light ? 'light' : 'dark';
@@ -77,6 +83,7 @@ function lookApply(l = look) {
   root.toggleAttribute('data-photo', p.photo);
   root.dataset.size = l.size;
   root.toggleAttribute('data-glass', l.cards !== 'solid');
+  root.toggleAttribute('data-widgets', lookWidgets(l));
   root.dataset.hide = l.hide.join(' ');
   document.querySelector('meta[name=theme-color]').content = p.base;
   lookGym(l);
@@ -86,7 +93,7 @@ function lookApply(l = look) {
 function lookGym(l = look) {
   const frame = document.getElementById('gym'), root = frame && frame.contentDocument && frame.contentDocument.documentElement;
   if (!root) return;
-  const p = lookPalette(l), v = p.vars, plain = lookIsDefault(l);
+  const p = lookPalette(l), v = p.vars, plain = lookIsDefault(l) && !lookWidgets(l);
   const theirs = { '--bg': v['--bg'], '--surface': v['--panel'], '--fill': v['--fill'], '--ink': v['--ink'], '--muted': v['--muted'], '--line': v['--line'],
     '--accent': v['--accent'], '--accent-soft': v['--soft'], '--good': v['--good'], '--lime': v['--lime'], '--on-good': v['--on-good'], '--solid-accent': lookReadable(v['--accent'], [v['--ink']], 4.5, v['--bg']) };
   for (const [k, value] of Object.entries(theirs)) plain ? root.style.removeProperty(k) : root.style.setProperty(k, value);
@@ -96,6 +103,7 @@ function lookGym(l = look) {
 }
 document.addEventListener('load', e => { if (e.target.id === 'gym') lookGym(); }, true); // again after every reload
 lookApply();
+lookWide.addEventListener('change', () => lookApply());
 
 // ---- Settings card ----
 function lookSet(change) {
@@ -113,6 +121,7 @@ function lookCard() {
   const bgs = Object.entries(LOOK_BGS).map(([id, [name, c]]) => chip('bg', id, name, swatch(c))).join('')
     + chip('bg', 'custom', 'Custom', swatch(look.custom)) + (look.photo ? chip('bg', 'photo', 'My photo') : '');
   return card('Appearance', `<p class="muted">Saved on this device only.</p>
+    ${phone.matches ? '' : `<p>Laptop design</p><div class="chips look" role="group" aria-label="Laptop design">${chip('design', 'classic', 'Classic')}${chip('design', 'widgets', 'Widgets')}</div>`}
     <p>Theme</p><div class="chips look" role="group" aria-label="Theme">${Object.entries(LOOK_ACCENTS).map(([id, [name, a, b]]) => chip('accent', id, name, swatch(a, b))).join('')}</div>
     <p>Background</p><div class="chips look" role="group" aria-label="Background">${bgs}</div>
     <label class="row"><span class="grow">Custom colour</span><input type="color" data-lookcolour value="${esc(look.custom)}"></label>
