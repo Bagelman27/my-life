@@ -15,7 +15,7 @@ function summaryLine() {
   const start = get('cfg|start'), week = programmeWeek(start, d), w = gym();
   if (w && week >= 1 && week <= 24) {
     const session = w.gymToday(week, DOW[new Date().getDay()]);
-    parts.push(session ? (session.list.every(x => x.done) ? 'gym done' : 'gym day') : 'no gym today');
+    parts.push(!session ? 'no gym today' : session.list.length && session.list.every(x => x.done) ? 'gym done' : !session.list.length && session.skipped?.length ? 'gym skipped' : 'gym day');
   }
   // deadlines have their own "Due next" card, so they are only said here when that is hidden
   if (look.hide.includes('due')) {

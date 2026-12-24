@@ -168,8 +168,10 @@ function dueTile() {
 
 function gymTile(g) {
   const list = g.s ? g.s.list : [], done = list.filter(x => x.done).length, share = list.length ? done / list.length * 100 : 0;
-  const said = g.s ? (done === list.length ? 'Done' : `${done} of ${list.length} done`) : g.w ? 'No session' : get('cfg|start') ? 'Open tracker' : 'Not set up';
-  return tile('gym', 'Gym', `<button class="w-dial ${g.s && done === list.length ? 'full' : ''}" ${g.s ? `data-opengym="${g.dow}"` : 'data-tab="gym"'} aria-label="Open gym"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100"/>${share ? `<circle class="fill" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${share.toFixed(1)} 100"/>` : ''}</svg>${ic('gym')}</button><h2>Gym</h2><p>${said}</p>`);
+  const all = list.length > 0 && done === list.length;
+  const said = g.s ? (all ? 'Done' : list.length ? `${done} of ${list.length} done` : g.s.skipped.length ? 'Skipped' : 'No exercises') : g.w ? 'No session' : get('cfg|start') ? 'Open tracker' : 'Not set up';
+  const t = g.s && g.s.time, told = !t ? said : t.running ? 'In progress' : `${said}, ${gymSpan(t.minutes)}`;
+  return tile('gym', 'Gym', `<button class="w-dial ${all ? 'full' : ''}" ${g.s ? `data-opengym="${g.dow}"` : 'data-tab="gym"'} aria-label="Open gym"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100"/>${share ? `<circle class="fill" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${share.toFixed(1)} 100"/>` : ''}</svg>${ic('gym')}</button><h2>Gym</h2><p>${told}</p>`);
 }
 
 function shakeTile(m, date) {
@@ -290,7 +292,7 @@ function restTiles(day, g) {
   return [weekCard(true), day === d ? bestsCard() : '',
     more.length ? card(more.map((m, i) => (i ? m.name.toLowerCase() : m.name)).join(' and '), `<div class="tiles">${more.map(m => metricRow(m, day)).join('')}</div>`) : '',
     later.length ? card('Also due', later.map(dueRow).join('') + (due.length > 4 ? linkRow('school', `${due.length - 4} more`, '') : ''), 'due') : '',
-    events(d, d).length > 1 ? onToday(day === d) : '', todaysMeals(), night,
+    events(d, d).length > 1 ? onToday(day === d) : '', todaysMeals(), day === d ? feedCard() : '', night,
     card('Also', linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('health', 'Health', '') + linkRow('calendar', 'Add an event', ''), 'also')].join('');
 }
 

@@ -181,19 +181,22 @@ function gymDay(date) {
   if (!w) return { note: empty('Loading your tracker…') };
   if (week < 1) return { note: empty(`Your programme starts ${nice(start)}.`) };
   if (week > 24) return { note: empty('The 24 weeks are finished. Change the start date in Settings to run it again.') };
-  const s = w.gymToday(week, dow);
+  const got = w.gymToday(week, dow), s = got && { ...got, skipped: got.skipped || [] }; // an older tracker has no skipped
   return { w, week, dow, s, note: s ? '' : empty(dow === 'Wed' && week > 4 ? 'Game day. No gym session.' : 'No gym session today.') };
 }
 const nightRow = n => `<div class="row"><span class="grow">${esc(n.name)} <span class="muted">${esc(n.rx)}</span></span>${n.skip ? '<span class="muted">skip</span>' : `<button class="tick ${n.done ? 'on' : ''}" data-night="${esc(n.id)}" aria-pressed="${n.done}" aria-label="${esc(n.name)}">${ic('check')}</button>`}</div>`;
 function gymCards(date) {
   const g = gymDay(date);
   if (!g.w) return card('Gym', g.note);
-  const session = g.s ? card(esc(g.s.title), g.s.list.map(x => `<div class="row"><span class="grow ${x.done ? 'done' : ''}">${x.done ? '✓ ' : ''}${esc(x.name)}</span><span class="muted">${esc(x.rx)}</span></div>`).join('') + `<div class="btns"><button class="primary" data-opengym="${g.dow}">Log this session</button></div>`)
+  const session = g.s ? card(esc(g.s.title), g.s.list.map(x => `<div class="row"><span class="grow ${x.done ? 'done' : ''}">${x.done ? '✓ ' : ''}${esc(x.name)}</span><span class="muted">${esc(x.rx)}</span></div>`).join('') + (g.s.skipped.length ? `<p class="muted">${g.s.list.length ? `${g.s.skipped.length} skipped` : 'Skipped'}</p>` : '') + (g.s.time ? `<p class="muted">${g.s.time.running ? 'In progress' : `Workout done, ${gymSpan(g.s.time.minutes)}`}</p>` : '') + `<div class="btns"><button class="primary" data-opengym="${g.dow}">${g.s.time?.running ? 'Continue workout' : 'Log this session'}</button></div>`)
     : card('Gym', g.note);
   return session + card('Nightly routine', g.w.gymNight(g.week, g.dow).map(nightRow).join(''));
 }
+// The workout timer, in words. No time: no change.
+const gymSpan = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
+const gymTime = t => (!t ? '' : t.running ? `. In progress since ${new Date(t.start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : `, ${gymSpan(t.minutes)}`);
 // Phone: the session is one row, and the nightly routine folds into one.
-const gymRow = g => (g.s ? `<button class="gymrow" data-opengym="${g.dow}">${ic('gym')}<span class="grow">${esc(g.s.title)}<br><span class="muted">${plural(g.s.list.length, 'exercise')}, ${g.s.list.filter(x => x.done).length} done</span></span>${ic('right')}</button>` : g.note);
+const gymRow = g => (g.s ? `<button class="gymrow" data-opengym="${g.dow}">${ic('gym')}<span class="grow">${esc(g.s.title)}<br><span class="muted">${g.s.list.length || !g.s.skipped.length ? `${plural(g.s.list.length, 'exercise')}, ${g.s.list.filter(x => x.done).length} done${g.s.skipped.length ? `, ${g.s.skipped.length} skipped` : ''}` : 'Skipped'}${gymTime(g.s.time)}</span></span>${ic('right')}</button>` : g.note);
 let nightOpen = false;
 function nightCard(g) {
   if (!g.w) return '';
@@ -203,13 +206,18 @@ function nightCard(g) {
   return card('Nightly routine', `<button class="gymrow fold-row" data-nightopen="1" aria-expanded="${nightOpen}"><span class="grow">${said}</span>${ic('right')}</button>${nightOpen ? night.map(nightRow).join('') : ''}`, 'night');
 }
 
-// Every exercise in today's session done in the gym tracker ticks "Workout done".
+// Every exercise in today's session done in the gym tracker ticks "Workout done", and so does a workout
+// finished today (any day's session of this week) with a set ticked.
 // Only while there is no record at all, so a tick you removed is never put back.
 function autoWorkout() {
   const d = today(), key = `day|${d}|workout`, week = programmeWeek(get('cfg|start'), d), w = gym();
   if (db[key] || !w || !(week >= 1 && week <= 24) || !metric(METRICS.find(m => m.id === 'workout')).on) return;
   const s = w.gymToday(week, DOW[fromIso(d).getDay()]);
-  if (s && s.list.length && s.list.every(x => x.done)) set(key, 1);
+  const timed = () => Object.values(DOW).some(day => {
+    const t = w.gymToday(week, day)?.time;
+    return t && !t.running && t.sets > 0 && iso(new Date(t.end)) === d;
+  });
+  if ((s && s.list.length && s.list.every(x => x.done)) || timed()) set(key, 1);
 }
 
 // ---- Food ----
@@ -598,7 +606,7 @@ function phoneToday(d, day, open) {
   const g = gymDay(day), buy = toBuy(), drills = dueDrills().length;
   return `${dayBar()}${day === d ? summaryLine() : ''}${phoneHero(day)}${weekCard(true)}${day === d ? bestsCard() : ''}${nextCard(day, g)}${phoneLog(day)}
     ${open.length ? card('Things to do', open.slice(0, 4).map(todoRow).join('') + (open.length > 4 ? linkRow('calendar', `${open.length - 4} more`, '') : ''), 'todos') : ''}
-    ${nightCard(g)}${alertsCard(day === d && !!g.s)}${todaysMeals()}
+    ${nightCard(g)}${alertsCard(day === d && !!g.s)}${todaysMeals()}${day === d ? feedCard() : ''}
     ${card('Also', (buy ? linkRow('food', 'Shopping', buy + ' to buy') : '') + (drills ? linkRow('poker', 'Poker drills', drills + ' due', 'Drills') : '') + linkRow('health', 'Trends and activity', '', 'Trends'), 'also')}`;
 }
 function todayView() {
@@ -607,7 +615,7 @@ function todayView() {
   if (widgetsOn()) return widgetToday(d, day, open);
   return `${dayBar()}${day === d ? summaryLine() : ''}${hero(day)}${weekCard(true)}${day === d ? bestsCard() : ''}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
     <div>${todaysMeals()}${onToday(day === d)}
-    ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}
+    ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}${day === d ? feedCard() : ''}
     ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('calendar', 'Add a to-do or event', ''), 'also')}</div>
     <div>${card('Health', checklist(day), 'day')}</div>
     <div>${gymCards(day)}</div></div>`;
@@ -629,7 +637,7 @@ function settingsView() {
     ${remindCard()}`,
     Data: `${card('Sync between iPhone and laptop', `${a ? `<p>Signed in as ${esc(a.email)}.</p><div class="btns"><button class="primary" data-sync="1">Sync now</button><button data-signout="1">Sign out</button></div>`
       : `<p class="muted">Follow SETUP.md, then fill these in on each device.</p><form data-form="signin"><input type="url" name="url" required placeholder="Supabase project URL" value="${esc(c.url)}"><input type="text" name="key" required placeholder="Publishable (anon) key" value="${esc(c.key)}"><input type="email" name="email" required placeholder="Email" autocomplete="username"><input type="password" name="password" required placeholder="Password" autocomplete="current-password"><button class="primary">Sign in and sync</button></form>`}`)}
-    ${minervaCard()}${calendarsCard()}
+    ${minervaCard()}${calendarsCard()}${connectCard()}
     ${card('Backup', `<p class="muted">Everything in one file, including gym logs.</p><div class="btns"><button data-backup="1">Save backup</button><label class="btn">Load private gym settings<input type="file" accept=".json" data-file="private" hidden></label><label class="btn">Restore dashboard backup<input type="file" accept=".json" data-file="backup" hidden></label><label class="btn">Import old jump tracker backup<input type="file" accept=".json" data-file="gym" hidden></label></div><p class="muted">Last backup: ${esc(localStorage.getItem('life:lastBackup') || 'never')}</p>`)}
     ${badgeCard()}`
   })}</div>`;
@@ -808,10 +816,10 @@ async function doSync() {
   if (running) { again = true; return; }
   running = true;
   try {
-    const r = await sync();
+    const r = await sync(), arrived = takeInbox();
     status('Synced ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
     if (r.gymChanged) reloadGym();
-    if ((r.pulled || r.gymChanged) && !typing()) refresh();
+    if ((r.pulled || r.gymChanged || arrived) && !typing()) refresh();
   } catch (e) {
     status('Sync failed: ' + e.message);
     schedule(15000);

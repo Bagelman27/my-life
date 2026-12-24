@@ -258,7 +258,7 @@ function alertsCard(gymSaid) {
 
 // ---- Apple Health paste ----
 // One item per line:  steps,8500   weight,75.2   steps,2026-12-19,8500   Deep,<start>,<end>
-function readHealth(text) {
+function readHealth(text, day = today()) { // day: for lines without a date
   const days = [], sleep = {};
   let skipped = 0;
   text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
@@ -272,9 +272,9 @@ function readHealth(text) {
       return;
     }
     if (/in ?bed/.test(name)) return;
-    const date = bits.length === 3 ? bits[1] : today(), value = parseFloat(bits[bits.length - 1]);
+    const date = bits.length === 3 ? bits[1].replace(/^(\d{4}-\d\d-\d\d)T.*/, '$1') : day, value = parseFloat(bits[bits.length - 1]);
     const limit = { steps: 200000, weight: 400, sleep: 24, water: 20000, protein: 1000, calories: 20000 }[name];
-    if (!limit || !/^\d{4}-\d\d-\d\d$/.test(date) || !(value > 0 && value <= limit)) return void skipped++;
+    if (!limit || bits.length > 3 || !/^\d{4}-\d\d-\d\d$/.test(date) || !(value > 0 && value <= limit)) return void skipped++;
     days.push([name, date, value]);
   });
   return { days, sleep, skipped };
@@ -288,24 +288,35 @@ function asleepMinutes(parts) {
   });
   return total;
 }
-function saveHealth(text) {
-  const { days, sleep, skipped } = readHealth(text);
-  days.forEach(([name, date, value]) => (name === 'weight' ? set('weight|' + date, { kg: value }) : set(`day|${date}|${name}`, value)));
-  let saved = 0;
+// auto: sent by a Shortcut rather than pasted. It only raises a day's figure, and leaves what you typed for weight and sleep.
+function fileHealth(text, day, auto) {
+  const { days, sleep, skipped } = readHealth(text, day);
+  let figures = 0, saved = 0;
+  days.forEach(([name, date, value]) => {
+    const key = name === 'weight' ? 'weight|' + date : `day|${date}|${name}`, old = get(key);
+    if (auto && old !== null && (name === 'weight' ? !old.auto || old.kg === value : old >= value)) return;
+    figures++;
+    set(key, name === 'weight' ? { kg: value, ...(auto && { auto: true }) } : value);
+  });
   Object.entries(sleep).forEach(([night, found]) => {
     // the plain "asleep" records only matter when there are no stages
     const staged = found.some(p => ['deep', 'rem', 'core'].includes(p[0]));
     const parts = found.filter(p => !(staged && p[0] === 'asleep'));
     const old = get('sleep|' + night);
-    if (old && asleepMinutes(old.parts) > asleepMinutes(parts)) return; // don't replace a whole night with a cut-off one
+    const longer = old ? asleepMinutes(parts) - asleepMinutes(old.parts) : 0;
+    if (longer < 0 || (auto && (old ? !longer : get(`day|${night}|sleep`)))) return; // don't replace a whole night with a cut-off one
     saved++;
     set('sleep|' + night, { parts });
     set(`day|${night}|sleep`, Math.round(asleepMinutes(parts) / 6) / 10);
   });
-  return `${plural(days.length, 'figure')} and ${plural(saved, 'night')} added${skipped ? `, ${plural(skipped, 'line')} not understood` : ''}`;
+  return { figures, nights: saved, skipped };
+}
+function saveHealth(text) {
+  const { figures, nights, skipped } = fileHealth(text);
+  return `${plural(figures, 'figure')} and ${plural(nights, 'night')} added${skipped ? `, ${plural(skipped, 'line')} not understood` : ''}`;
 }
 function healthImportCard() {
-  return card('Apple Health', `<p class="muted">Run your Shortcut on the iPhone, then tap the button.</p>
+  return card('Apple Health', `<p class="muted">Run your Shortcut on the iPhone, then tap the button. To have it send by itself, see Settings, Data.</p>
     <div class="btns"><button class="primary" data-health="paste">Paste from Apple Health</button></div>
     <details><summary>Paste by hand, or set up the Shortcut</summary>
       <textarea id="health-text" aria-label="Health data" placeholder="steps,8500"></textarea><div class="btns"><button data-health="box">Add this</button></div>

@@ -276,6 +276,8 @@ const RECORD_OK = {
   plan: v => isObject(v) && isText(v.name) && isDay(v.date),
   card: v => isObject(v) && Number.isFinite(v.due),
   cfg: v => v !== null,
+  inbox: v => isObject(v) && Array.isArray(v.m),
+  feed: v => isObject(v) && isText(v.label) && isText(v.value) && Number.isFinite(v.at),
   rest: v => typeof v === 'boolean',
   uni: v => isObject(v) && isDay(v.date) && Number.isFinite(v.min),
   module: v => isObject(v) && isText(v.name) && Array.isArray(v.parts) && v.parts.every(p => isObject(p) && isText(p.n) && Number.isFinite(p.w) && (p.s === null || Number.isFinite(p.s))),

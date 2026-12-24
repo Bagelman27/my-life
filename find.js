@@ -37,7 +37,7 @@ function gymExercises() {
   // this week first, from today on, so each exercise opens on the next day it comes up
   [week, ...Array.from({ length: 24 }, (_, i) => i + 1)].forEach(n => days.forEach((day, ahead) => {
     const s = w.gymToday(n, day);
-    if (s) s.list.forEach(x => { if (!found.has(x.name)) found.set(x.name, { day, ahead, session: s.title }); });
+    if (s) [...s.list.map(x => x.name), ...(s.skipped || [])].forEach(name => { if (!found.has(name)) found.set(name, { day, ahead, session: s.title }); });
   }));
   return [...found].map(([name, x]) => ({ group: 'Gym exercises', title: name, detail: `${DOW[(GYM_DAYS.indexOf(x.day) + 1) % 7]}: ${x.session}`,
     date: iso(addDays(new Date(), x.ahead)), gym: { week, day: x.day, name } }));
@@ -154,7 +154,7 @@ findDialog.addEventListener('click', e => {
 function gymSessions(monday) {
   const w = gym(), week = programmeWeek(get('cfg|start'), monday);
   if (!w || !(week >= 1 && week <= 24)) return [];
-  return GYM_DAYS.map(day => w.gymToday(week, day)).filter(s => s && s.list.length).map(s => s.list.every(x => x.done));
+  return GYM_DAYS.map(day => w.gymToday(week, day)).filter(s => s && (s.list.length || s.skipped?.length)).map(s => s.list.length > 0 && s.list.every(x => x.done));
 }
 // The week starting on this Monday, up to `now`: a list of [name, figures, muted extra], only where there is something to say.
 function weekReview(monday, now = today(), sessions = gymSessions) {

@@ -495,7 +495,7 @@ svg[data-points],.weekbars [title],.week-grid [title],.heat [title]{cursor:point
 html[data-size=large]{font-size:112.5%}
 html[data-photo] body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,.7)),var(--photo) center/cover no-repeat}
 html[data-hide~=trends] #view[data-tab=today] .trends,html[data-hide~=activity] #view[data-tab=today] .activity,html[data-hide~=due] #view[data-tab=today] .due,
-html[data-hide~=meals] #view[data-tab=today] .meals,html[data-hide~=todos] #view[data-tab=today] .todos,html[data-hide~=also] #view[data-tab=today] .also{display:none!important}
+html[data-hide~=meals] #view[data-tab=today] .meals,html[data-hide~=todos] #view[data-tab=today] .todos,html[data-hide~=feed] #view[data-tab=today] .feed,html[data-hide~=also] #view[data-tab=today] .also{display:none!important}
 .chips.look{flex-wrap:wrap;overflow:visible;margin:0;padding:6px 0}
 .chips.look button{min-height:44px}
 /* tabs on the long phone screens */
