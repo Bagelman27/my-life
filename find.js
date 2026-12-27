@@ -2,7 +2,7 @@
 
 // ---- Search ----
 // Only the record kinds named below are read: never private or settings records, or calendar link addresses.
-const FIND_GROUPS = ['To-dos', 'Deadlines', 'Events', 'Meals', 'Meal plan', 'Shopping', 'Links', 'Module grades', 'Study notes', 'Poker sessions', 'Uni focus', 'Gym exercises', 'Gym notes'];
+const FIND_GROUPS = ['To-dos', 'Deadlines', 'Events', 'Plan', 'Habits', 'Meals', 'Meal plan', 'Shopping', 'Spending', 'Links', 'Module grades', 'Study notes', 'Daily notes', 'Poker sessions', 'Uni focus', 'Gym exercises', 'Gym notes'];
 const plainText = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // today and later soonest first, then the past latest first, then things with no date
 function dateRank(date, now = today()) {
@@ -79,6 +79,11 @@ function findItems() {
   list('study').forEach(s => add('Study notes', s.note || 'Poker study', `${s.min} min, ${nice(s.date)}`, s.date, on('poker', s.key, { part: 'Study' })));
   list('sess').forEach(s => add('Poker sessions', `${s.stake} session`, `${nice(s.date)}, ${s.hours} h, ${money(s.result)}`, s.date, on('poker', s.key, { part: 'Results' })));
   list('uni').forEach(u => add('Uni focus', 'Uni focus', `${u.min} min, ${nice(u.date)}`, u.date, on('school', u.key)));
+  if (typeof habits === 'function') habits().forEach(h => add('Habits', h.name, goalText(h.goal), '', { view: 'health', part: 'Habits', find: () => document.querySelector(`#view [data-habitedit="${h.id}"]`)?.closest('.row') }));
+  if (typeof spends === 'function') spends().forEach(r => add('Spending', spendName(r), `${money(r.amount)}, ${nice(r.date)}`, r.date, on('money', r.key, { before: () => { moneyMonth = r.date.slice(0, 7); moneyAll = true; } })));
+  // only a snippet is shown; the whole line is searched
+  if (typeof notes === 'function') notes().filter(n => n.text).forEach(n => add('Daily notes', n.text.length > 60 ? n.text.slice(0, 59) + '…' : n.text, nice(n.id), n.id, { more: n.text, view: 'today', before: () => pickDay(n.id), find: () => document.querySelector('#view .wrapup') }));
+  if (typeof blocks === 'function') blocks().map(blockView).forEach(b => add('Plan', b.title, `${nice(b.date)}, ${b.time}`, b.date, { view: 'calendar', before: () => showDay(b.date), find: () => document.querySelector(`#view [data-block="${b.key}"]`) }));
   items.push(...gymExercises());
   const start = get('cfg|start');
   Object.keys(db).filter(k => k.startsWith('gym|notes|') && db[k].v !== null).forEach(k => {
@@ -189,6 +194,12 @@ function weekReview(monday, now = today(), sessions = gymSessions) {
   }).length;
   const soon = iso(addDays(fromIso(now), 7)), due = tasks().filter(t => !t.done && t.due >= now && t.due <= soon).length;
   if (done || due) lines.push(['Deadlines', `${done} done this week, ${due} due in the next 7 days`]);
+  const habit = typeof habitLine === 'function' && habitLine(monday, end);
+  if (habit) lines.push(habit);
+  const spent = typeof spendLine === 'function' && spendLine(monday, end);
+  if (spent) lines.push(spent);
+  const mood = typeof moodLine === 'function' && moodLine(monday, end);
+  if (mood) lines.push(mood);
   return lines;
 }
 // done: with the button that puts it away until next Sunday (the Today screen)

@@ -59,14 +59,21 @@ const doneFold = (id, count, body) => `<details class="donefold" data-fold="${id
 const sheet = () => document.getElementById('quick');
 function openQuick() {
   const meals = recentMeals().slice(0, 3);
+  // type.js may be missing half-way through an update
+  const typed = typeof typeForm === 'function';
+  if (typed) delete typeSaid.quick;
   sheet().innerHTML = `<div class="sheet-head"><h2>Quick add</h2><button class="icon" data-closequick="1" aria-label="Close">${ic('close')}</button></div>
+    ${typed ? typeForm('quick') : '<form data-form="todo" data-group="quick"><input type="text" name="title" required placeholder="Something to do" aria-label="New to-do"><input type="hidden" name="due" value=""><button>Add</button></form>'}
     <div class="btns"><button data-add="day|${viewDay()}|water" data-n="250">+250 ml water</button><button data-add="day|${viewDay()}|water" data-n="500">+500 ml water</button></div>
     ${meals.map(m => `<div class="row"><span class="grow">${esc(m.name)}<br><span class="muted">${brief(m)}</span></span><button data-eat="${m.key}">Ate this</button></div>`).join('')}
     <div class="btns"><button data-newmeal="1">${meals.length ? 'Another meal' : 'Add a meal'}</button></div>
     <form data-form="weight" data-group="quick"><input type="number" step="0.1" min="20" max="400" name="kg" required placeholder="Weight, kg" aria-label="Weight in kg"><button>Save</button></form>
-    <form data-form="todo" data-group="quick"><input type="text" name="title" required placeholder="Something to do" aria-label="New to-do"><input type="hidden" name="due" value=""><button>Add</button></form>
     <form data-form="study" data-group="quick"><input type="number" name="min" min="1" required placeholder="Study minutes" aria-label="Study minutes"><input type="hidden" name="note" value="Study"><button value="uni">Uni</button><button value="poker">Poker</button></form>`;
   sheet().showModal();
+  if (!typed) return;
+  typeReady();
+  // no keyboard jumping up on a touch screen
+  if (matchMedia('(hover:hover) and (pointer:fine)').matches) sheet().querySelector('[name=line]').focus();
 }
 
 document.addEventListener('click', e => {
@@ -81,7 +88,8 @@ document.addEventListener('click', e => {
   }
   if (sheet().open && (d.closequick || d.newmeal || d.eat || d.add)) sheet().close();
 });
-document.addEventListener('submit', () => { if (sheet().open) sheet().close(); });
+// the "type anything" box stays open, so several things can be added
+document.addEventListener('submit', e => { if (sheet().open && e.target.dataset.form !== 'type') sheet().close(); });
 // adding something redraws the nav, so the + that opened the sheet is gone: put focus on the new one
 sheet().addEventListener('close', () => { if (document.activeElement === document.body) document.querySelector('#nav .navadd').focus({ preventScroll: true }); });
 

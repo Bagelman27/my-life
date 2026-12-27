@@ -24,12 +24,15 @@ function toast(text, undo) {
 }
 
 // Remember every record, let the action happen, then offer to put back what it changed.
-function offerUndo(label) {
+function offerUndo(label, offered) { // offered: also given the Undo, for a button inside a dialog
   const before = new Map(Object.keys(db).map(k => [k, JSON.stringify(db[k].v)]));
   setTimeout(() => {
     // includes records the action created, such as ticking off a Minerva deadline
     const changed = Object.keys(db).map(k => [k, before.get(k) ?? 'null']).filter(([k, v]) => JSON.stringify(db[k].v) !== v);
-    if (changed.length) toast(label, () => { changed.forEach(([k, v]) => set(k, JSON.parse(v))); render(); });
+    if (!changed.length) return;
+    const undo = () => { changed.forEach(([k, v]) => set(k, JSON.parse(v))); render(); };
+    toast(label, undo);
+    if (offered) offered(undo);
   });
 }
 // Capture phase, so the records are read before anything is removed.
@@ -95,7 +98,7 @@ document.addEventListener('pointercancel', () => endSwipe(true));
 
 // ---- Tap a chart to read it ----
 document.addEventListener('click', e => {
-  const bar = e.target.closest('.weekbars [title], .week-grid [title], .heat [title]');
+  const bar = e.target.closest('.weekbars [title], .week-grid [title], .heat [title], .daysrow [title]');
   if (bar) return toast(bar.title);
   const svg = e.target.closest('svg[data-points]');
   if (!svg) return;

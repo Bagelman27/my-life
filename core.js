@@ -279,6 +279,11 @@ const RECORD_OK = {
   inbox: v => isObject(v) && Array.isArray(v.m),
   feed: v => isObject(v) && isText(v.label) && isText(v.value) && Number.isFinite(v.at),
   rest: v => typeof v === 'boolean',
+  habit: v => isObject(v) && isText(v.name) && v.name.length >= 1 && v.name.length <= 40 && Number.isInteger(v.goal) && v.goal >= 1 && v.goal <= 7 && Number.isFinite(v.at) && Number.isFinite(v.order),
+  did: v => v === true,
+  block: v => isObject(v) && isDay(v.date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) && Number.isInteger(v.min) && v.min >= 5 && v.min <= 720 && isText(v.title) && v.title.length >= 1 && v.title.length <= 200 && (v.ref === undefined || (isText(v.ref) && /^(todo|school|mdone)\|/.test(v.ref))),
+  note: v => isObject(v) && (v.mood === undefined || (Number.isInteger(v.mood) && v.mood >= 1 && v.mood <= 5)) && isText(v.text) && v.text.length <= 280 && !!(v.mood || v.text) && Number.isFinite(v.at),
+  spend: v => isObject(v) && isDay(v.date) && Number.isFinite(v.amount) && v.amount > 0 && v.amount <= 100000 && isText(v.what) && v.what.length <= 60 && ['food', 'shop', 'travel', 'out', 'uni', 'home', 'other'].includes(v.cat),
   uni: v => isObject(v) && isDay(v.date) && Number.isFinite(v.min),
   module: v => isObject(v) && isText(v.name) && Array.isArray(v.parts) && v.parts.every(p => isObject(p) && isText(p.n) && Number.isFinite(p.w) && (p.s === null || Number.isFinite(p.s))),
   sess: v => isObject(v) && isDay(v.date) && isText(v.stake) && Number.isFinite(v.hours) && Number.isFinite(v.result),
@@ -318,7 +323,11 @@ function backupSummary(records) {
     count(starts('school'), 'deadline', 'deadlines'), count(starts('todo'), 'to-do', 'to-dos'), count(starts('event'), 'event', 'events'),
     count(starts('meal'), 'saved meal', 'saved meals'), count(starts('study'), 'study entry', 'study entries'),
     count(starts('uni'), 'uni focus entry', 'uni focus entries'), count(starts('module'), 'module', 'modules'),
-    count(starts('sess'), 'poker session', 'poker sessions'), count(starts('bank'), 'deposit or withdrawal', 'deposits and withdrawals')].filter(Boolean);
+    count(starts('sess'), 'poker session', 'poker sessions'), count(starts('bank'), 'deposit or withdrawal', 'deposits and withdrawals'),
+    count(starts('habit'), 'habit', 'habits'), count(starts('did'), 'habit tick', 'habit ticks'),
+    count(starts('spend'), 'spending entry', 'spending entries'),
+    count(starts('note'), 'daily note', 'daily notes'),
+    count(starts('block'), 'planned block', 'planned blocks')].filter(Boolean);
   return `${lines.join('\n') || 'Settings and links only'}\n${plural(keys.length, 'record')} in all${newest > 1 ? `, newest from ${nice(iso(new Date(newest)))}` : ''}.`;
 }
 

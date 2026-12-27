@@ -280,7 +280,11 @@ function waterTile(m, date) {
     <div class="w-pour"><button data-add="${key}" data-n="${small}" aria-label="Add ${small} ml">${ic('plus')}</button><button data-add="${key}" data-n="${large}">+${large} ml</button></div>`, ` data-metric="${m.id}"`);
 }
 
-const askTile = () => tile('ask', 'Add a to-do', `<form data-form="todo" data-group="widgets"><input type="text" name="title" required placeholder="Add a to-do, like “Call home fri”" aria-label="New to-do" autocomplete="off"><input type="hidden" name="due" value=""><div><button type="button" data-openquick="1" aria-label="Quick add">${ic('plus')}</button><a href="#calendar">${ic('calendar')}Calendar</a><button class="send" aria-label="Add to-do"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></form>`);
+function askTile() {
+  const typed = typeof typeButtons === 'function'; // type.js may be missing half-way through an update
+  const box = typed ? typeInput() : '<input type="text" name="title" required placeholder="Add a to-do, like “Call home fri”" aria-label="New to-do" autocomplete="off"><input type="hidden" name="due" value="">';
+  return tile('ask', 'Add anything', `<form data-form="${typed ? 'type' : 'todo'}" data-group="widgets">${box}${typed ? `<div class="typesaid">${typeText()}</div>` : ''}<div>${typed ? typeButtons() : ''}<button type="button" data-openquick="1" aria-label="Quick add">${ic('plus')}</button><a href="#calendar">${ic('calendar')}Calendar</a><button class="send" aria-label="Add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></form>`);
+}
 const FIND_KEY = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl';
 const keysTile = () => `<button class="w w-keys" data-wfind="1" aria-label="Search, ${FIND_KEY} K"><span class="caps" aria-hidden="true"><kbd>${FIND_KEY}</kbd><kbd>K</kbd></span><span>Quick find</span></button>`;
 
@@ -289,11 +293,12 @@ function restTiles(day, g) {
   const d = today(), own = ['sleep', 'protein', 'water'], more = metrics().filter(m => !m.check && !own.includes(m.id));
   const due = tasks().filter(t => !t.done).sort((a, b) => a.due.localeCompare(b.due)), later = due.slice(1, 4);
   const night = g.w && !g.s ? card('Nightly routine', g.w.gymNight(g.week, g.dow).map(nightRow).join('')) : gymCards(day);
-  return [weekCard(true), day === d ? bestsCard() : '',
+  const on = events(d, d).length > 1 || (typeof todayBlocks === 'function' && todayBlocks().length) ? onToday(day === d) : '';
+  return [typeof todayWrapup === 'function' ? todayWrapup(day) : '', weekCard(true), day === d ? bestsCard() : '', typeof todayHabits === 'function' ? todayHabits(day) : '', typeof todayMoney === 'function' ? todayMoney(day) : '',
     more.length ? card(more.map((m, i) => (i ? m.name.toLowerCase() : m.name)).join(' and '), `<div class="tiles">${more.map(m => metricRow(m, day)).join('')}</div>`) : '',
     later.length ? card('Also due', later.map(dueRow).join('') + (due.length > 4 ? linkRow('school', `${due.length - 4} more`, '') : ''), 'due') : '',
-    events(d, d).length > 1 ? onToday(day === d) : '', todaysMeals(), day === d ? feedCard() : '', night,
-    card('Also', linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('health', 'Health', '') + linkRow('calendar', 'Add an event', ''), 'also')].join('');
+    on, todaysMeals(), day === d ? feedCard() : '', night,
+    card('Also', linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('health', 'Health', '') + linkRow('calendar', 'Add an event', '') + (typeof habitsEntry === 'function' ? habitsEntry() : '') + (typeof moneyEntry === 'function' ? moneyEntry() : '') + (on || typeof planEntry !== 'function' ? '' : planEntry()), 'also')].join('');
 }
 
 function widgetToday(d, day, open) {

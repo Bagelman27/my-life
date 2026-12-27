@@ -210,7 +210,7 @@ html[data-widgets] .w-rest .group{margin:0 0 14px}
 .w-ask a{padding:0 14px 0 10px}
 .w-ask svg{width:19px;height:19px}
 .w-ask .send{margin-left:auto}
-.w-ask form:has(input[name=title]:valid) .send{background:var(--w-lilac);color:var(--on-soft)}
+.w-ask form:has(input[type=text]:valid) .send{background:var(--w-lilac);color:var(--on-soft)}
 
 button.w-keys{align-items:center;justify-content:space-between;padding:16px 8px 14px;border-radius:22px;color:var(--muted);font-size:.84rem;font-weight:500}
 .caps{display:flex;gap:6px}
