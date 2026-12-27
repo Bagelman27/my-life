@@ -36,7 +36,7 @@ const noteForm = (day, text) => `<form data-form="note" data-group="${day}"><inp
 // what is coming the day after `day`, in a few lines
 function comingLines(next) {
   const lines = [], first = events(next, next).find(e => e.time);
-  if (first) lines.push(`${eventTime(first)} ${shortTitle(first.title)}${first.place ? ', ' + first.place : ''}`);
+  if (first) lines.push(`${eventTime(first)} ${shortTitle(first.title)}${first.place ? ', ' + first.place : ''}${typeof leaveText === 'function' ? leaveText(first) : ''}`);
   const session = gymDay(next).s;
   if (resting(next)) lines.push('Rest day');
   else if (session && session.list.length) lines.push('Gym: ' + session.title);

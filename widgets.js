@@ -225,7 +225,8 @@ function turnWheel(el) {
 }
 
 function todoTile(open) {
-  const rows = open.slice(0, 8).map(t => {
+  const going = typeof clBubbles === 'function' ? clBubbles(viewDay()) : '';
+  const rows = going + open.slice(0, 8).map(t => {
     const late = t.due && t.due < today();
     return `<div class="w-bubble ${t.due && t.due <= today() ? 'now' : ''}"><button class="tick" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button>${titleBox(t.key, t.title, `${esc(t.title)}${t.due && t.due !== today() ? ` <small>${late ? 'overdue' : nice(t.due)}</small>` : ''}`)}</div>`;
   }).join('');
@@ -235,10 +236,14 @@ function todoTile(open) {
 // What is on now or next, looking up to two weeks ahead.
 function nextEvent() {
   const d = today(), now = new Date(), clock = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const ev = events(d, d), timed = ev.filter(e => e.time).sort((a, b) => a.time.localeCompare(b.time)), states = eventClock(timed, clock), i = states.findIndex(s => s.label);
+  const ev = events(d, d), timed = ev.filter(e => e.time).sort((a, b) => a.time.localeCompare(b.time)), states = eventClock(timed.map(e => ({ ...e, travel: travelTo(e) })), clock), i = states.findIndex(s => s.label);
   if (i >= 0) {
     const label = states[i].label, on = label.startsWith('Now'), more = states.filter(s => !s.over).length - 1;
-    return { e: timed[i], lead: on ? 'Happening' : 'Starts in', big: on ? 'Now' : label.replace(/^In /, ''), more };
+    if (label === 'Leave now') return { e: timed[i], lead: 'Set off', big: label, more };
+    if (label.startsWith('Leave by ')) return { e: timed[i], lead: 'Leave by', big: label.slice(9), more };
+    const later = on && states.slice(i + 1).find(s => s.label);
+    const [wait, own] = label.split(', '), leave = later ? `next: ${later.label.toLowerCase()}` : on ? '' : own; // "Now, until 15:00" also has a comma
+    return { e: timed[i], lead: on ? 'Happening' : 'Starts in', big: on ? 'Now' : wait.replace(/^In /, ''), more, leave };
   }
   const allDay = ev.find(e => !e.time);
   if (allDay) return { e: allDay, lead: 'All day', big: 'Today', more: 0 };
@@ -250,7 +255,7 @@ function nextEvent() {
 function eventBody() {
   const n = nextEvent();
   if (!n) return `${tileHead('Nothing planned', 'In the next two weeks')}<p class="w-place">Your diary is<strong>Clear</strong></p>`;
-  return `${tileHead(esc(shortTitle(n.e.title)), esc([eventTime(n.e), n.e.place].filter(Boolean).join(', ')))}<p class="w-place">${n.lead}<strong>${n.big}</strong>${n.more > 0 ? `<small>${n.more} more today</small>` : ''}</p>`;
+  return `${tileHead(esc(shortTitle(n.e.title)), esc([eventTime(n.e), n.e.place].filter(Boolean).join(', ')))}<p class="w-place">${n.lead}<strong>${n.big}</strong>${n.more > 0 || n.leave ? `<small>${[n.leave, n.more > 0 ? `${n.more} more today` : ''].filter(Boolean).join(', ')}</small>` : ''}</p>`;
 }
 const eventTile = () => `<a class="w w-event w-scene" href="#calendar" data-wday="${today()}" style="--city:url('${cityPicture()}')">${eventBody()}</a>`;
 
@@ -294,11 +299,11 @@ function restTiles(day, g) {
   const due = tasks().filter(t => !t.done).sort((a, b) => a.due.localeCompare(b.due)), later = due.slice(1, 4);
   const night = g.w && !g.s ? card('Nightly routine', g.w.gymNight(g.week, g.dow).map(nightRow).join('')) : gymCards(day);
   const on = events(d, d).length > 1 || (typeof todayBlocks === 'function' && todayBlocks().length) ? onToday(day === d) : '';
-  return [typeof todayWrapup === 'function' ? todayWrapup(day) : '', weekCard(true), day === d ? bestsCard() : '', typeof todayHabits === 'function' ? todayHabits(day) : '', typeof todayMoney === 'function' ? todayMoney(day) : '',
+  return [typeof todayWrapup === 'function' ? todayWrapup(day) : '', weekCard(true), day === d ? bestsCard() : '', typeof todayAims === 'function' ? todayAims(day) : '', typeof todayRevision === 'function' ? todayRevision(day) : '', typeof todayHabits === 'function' ? todayHabits(day) : '', typeof todayMoney === 'function' ? todayMoney(day) : '',
     more.length ? card(more.map((m, i) => (i ? m.name.toLowerCase() : m.name)).join(' and '), `<div class="tiles">${more.map(m => metricRow(m, day)).join('')}</div>`) : '',
     later.length ? card('Also due', later.map(dueRow).join('') + (due.length > 4 ? linkRow('school', `${due.length - 4} more`, '') : ''), 'due') : '',
     on, todaysMeals(), day === d ? feedCard() : '', night,
-    card('Also', linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('health', 'Health', '') + linkRow('calendar', 'Add an event', '') + (typeof habitsEntry === 'function' ? habitsEntry() : '') + (typeof moneyEntry === 'function' ? moneyEntry() : '') + (on || typeof planEntry !== 'function' ? '' : planEntry()), 'also')].join('');
+    card('Also', linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('health', 'Health', '') + linkRow('calendar', 'Add an event', '') + (typeof habitsEntry === 'function' ? habitsEntry() : '') + (typeof aimsEntry === 'function' ? aimsEntry(day) : '') + (typeof moneyEntry === 'function' ? moneyEntry() : '') + (on || typeof planEntry !== 'function' ? '' : planEntry()), 'also')].join('');
 }
 
 function widgetToday(d, day, open) {
@@ -358,7 +363,6 @@ document.addEventListener('input', e => { // the lamp follows the slider as it m
 });
 document.addEventListener('scroll', e => { if (e.target.matches && e.target.matches('.w-wheel')) turnWheel(e.target); }, true);
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && widgetsOn() && !document.querySelector('dialog[open]')) { e.preventDefault(); return document.getElementById('findbtn').click(); }
   const by = { ArrowUp: 1, ArrowDown: -1 }[e.key], el = by && e.target.closest('.w-wheel');
   if (el) { e.preventDefault(); el.scrollTop += by * WHEEL_ROW; }
 });

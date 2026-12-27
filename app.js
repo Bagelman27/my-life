@@ -234,6 +234,15 @@ const todayWrapup = day => (typeof wrapCard === 'function' ? wrapCard(day) : '')
 const todayBlocks = () => (typeof planToday === 'function' ? planToday() : []);
 const planEntry = () => (typeof planRow === 'function' ? planRow() : '');
 
+// and lists.js
+const todayLists = day => (typeof clToday === 'function' ? clToday(day) : '');
+// and aims.js
+const todayAims = day => (typeof aimsCard === 'function' ? aimsCard(day) : '');
+const aimsEntry = day => (typeof aimsLink === 'function' ? aimsLink(day) : '');
+// and revise.js
+const todayRevision = day => (typeof reviseToday === 'function' ? reviseToday(day) : '');
+const examDates = (from, to) => (typeof reviseDates === 'function' ? reviseDates(from, to) : []);
+
 // ---- Food ----
 // a name already on the list, or among the regulars, is put back on it
 function addToShop(name) {
@@ -360,7 +369,7 @@ function links(group) {
 function schoolView() {
   return `<div class="split school"><div class="main">${card('Assignments and deadlines', (groupedTasks(tasks(), true) || empty('Nothing due.') + startButton('school', 'Add a deadline'))
     + (get('cfg|minerva') || get('cal|minerva') ? '' : linkRow('settings', 'Connect Minerva', '', 'Data'))
-    + '<form data-form="school"><input type="text" name="title" required placeholder="What is due"><input type="text" name="course" placeholder="Module"><input type="date" name="due" aria-label="Due date, or end the title with a day"><button class="primary">Add</button></form>', 'deadlines')}${gradeCard()}</div>
+    + '<form data-form="school"><input type="text" name="title" required placeholder="What is due"><input type="text" name="course" placeholder="Module"><input type="date" name="due" aria-label="Due date, or end the title with a day"><button class="primary">Add</button></form>', 'deadlines')}${typeof reviseCard === 'function' ? reviseCard() : ''}${gradeCard()}</div>
     <div class="rail">${focusCard('school')}${uniCard()}
     ${card('School sites', links('school'))}</div></div>`;
 }
@@ -375,8 +384,13 @@ function events(from, to) {
 const shortTitle = s => String(s).replace(/\s+-\s+Due\b.*$/i, '');
 const eventTime = e => (e.time ? e.time + (e.end ? '–' + e.end : '') : 'all day');
 // live: the row follows the clock (tickEvents)
-const eventRow = (e, live, cls = '') => `<div class="row${cls}"${live && e.time ? ` data-at="${esc(e.time)}" data-end="${esc(e.end || '')}"` : ''}><span class="muted when">${esc(eventTime(e))}</span>${titleBox(e.key, e.title, esc(shortTitle(e.title))
-  + (e.place ? `<span class="muted place">${esc(e.place)}</span>` : '') + (live && e.time ? '<span class="next"></span>' : ''))}${e.key ? `<button class="icon" data-del="${e.key}" aria-label="Delete ${esc(e.title)}">${ic('close')}</button>` : ''}</div>`;
+// leave.js may be missing half-way through an update
+const travelTo = e => (typeof leaveMins === 'function' ? leaveMins(e.place) : 0);
+const leaveNote = e => (typeof leaveText === 'function' ? leaveText(e) : '');
+// tap: an imported event's place opens its travel time (the Calendar's day list)
+const placeBox = (e, tap) => (tap && !e.key && typeof leaveOpen === 'function' ? `<button type="button" class="muted place placebtn" data-leaveplace="${esc(e.place)}" aria-label="Travel time to ${esc(e.place)}">${esc(e.place)}</button>` : `<span class="muted place">${esc(e.place)}</span>`);
+const eventRow = (e, live, cls = '', tap) => `<div class="row${cls}"${live && e.time ? ` data-at="${esc(e.time)}" data-end="${esc(e.end || '')}"${travelTo(e) ? ` data-leave="${travelTo(e)}"` : ''}` : ''}><span class="muted when">${esc(eventTime(e))}</span>${titleBox(e.key, e.title, esc(shortTitle(e.title))
+  + (e.place ? placeBox(e, tap) : '') + (live && e.time ? '<span class="next"></span>' : ''))}${e.key ? `<button class="icon" data-del="${e.key}" aria-label="Delete ${esc(e.title)}">${ic('close')}</button>` : ''}</div>`;
 let calMonth = today().slice(0, 7), calDay = today();
 // The choices in the add form and the edit sheet.
 const repeatSelect = (chosen, label = '') => `<select name="repeat"${label}>${[['', 'Doesn’t repeat'], ['day', 'Every day'], ['week', 'Every week']].map(([v, text]) => `<option value="${v}" ${v === (chosen || '') ? 'selected' : ''}>${text}</option>`).join('')}</select>`;
@@ -390,7 +404,8 @@ function dated(from, to) {
   const open = t => !t.done && t.due && t.due >= from && t.due <= to;
   return events(from, to).map(e => ({ date: e.date, kind: 'event', title: e.title }))
     .concat(tasks().filter(open).map(t => ({ date: t.due, kind: 'due', title: t.title })))
-    .concat(todos().filter(open).map(t => ({ date: t.due, kind: 'todo', title: t.title })));
+    .concat(todos().filter(open).map(t => ({ date: t.due, kind: 'todo', title: t.title })))
+    .concat(examDates(from, to).map(e => ({ ...e, kind: 'due' })));
 }
 function monthGrid() {
   const first = fromIso(calMonth + '-01'), start = addDays(first, -((first.getDay() + 6) % 7));
@@ -435,6 +450,7 @@ function weekItems(day) {
     .concat(tasks().filter(t => !t.done && t.due === day).map(t => at(t.time, 'due', titleBox(t.minerva ? '' : t.key, t.title, `<span class="muted">Due${t.time ? ' ' + esc(t.time) : ''}</span> ${esc(shortTitle(t.title))}${stepsNote(t)}`))))
     .concat(todos().filter(t => !t.done && t.due === day).map(t => at('', 'todo', `<button class="tick" data-done="${t.key}" aria-label="Done ${esc(t.title)}">${ic('check')}</button>${titleBox(t.key, t.title, esc(t.title))}`)))
     .sort((a, b) => a.time.localeCompare(b.time)).map(x => x.html);
+  examDates(day, day).forEach(e => items.unshift(`<div class="witem due"><span class="grow">${esc(e.title)}</span></div>`));
   if (typeof blocks === 'function') blocks().filter(b => b.date === day).map(blockView).forEach(v => items.push(`<div class="witem"><button type="button" class="rowedit grow ${v.done ? 'struck' : ''}" data-block="${v.key}" aria-label="Edit ${esc(v.title)}, planned"><span class="muted">${esc(v.time)}</span> ${esc(v.title)}</button></div>`));
   const w = gym(), week = programmeWeek(get('cfg|start'), day), dow = DOW[fromIso(day).getDay()];
   const session = w && week >= 1 && week <= 24 && w.gymToday(week, dow);
@@ -452,19 +468,20 @@ function weekGrid() {
 function calendarView() {
   const connected = calendarLinks().length || get('cal|import', { events: [] }).events.length, view = calView();
   const open = tasks().filter(t => !t.done), most = phone.matches ? 4 : 8, mine = todos(), finished = mine.filter(t => t.done);
-  const onDay = events(calDay, calDay).map(e => eventRow(e)).join('')
+  const onDay = examDates(calDay, calDay).map(e => `<div class="row"><span class="grow">${esc(e.title)}</span></div>`).join('')
+    + events(calDay, calDay).map(e => eventRow(e, false, '', true)).join('')
     + tasks().filter(t => t.due === calDay).map(t => taskRow(t)).join('')
     + todos().filter(t => t.due === calDay).map(todoRow).join('');
   const views = `<div class="parts calview" role="group" aria-label="Calendar view">${[['month', 'Month'], ['week', 'Week'], ...(typeof dayGrid === 'function' ? [['day', 'Day']] : [])].map(([id, name]) => `<button data-calview="${id}" aria-pressed="${view === id}">${name}</button>`).join('')}</div>`;
   return `<div class="split month"><section class="group" aria-label="${view === 'day' ? 'Day' : view === 'week' ? 'Week' : 'Month'}"><div class="panel">${views}${view === 'day' ? dayGrid(calDay) : view === 'week' ? weekGrid() : monthGrid()}</div></section><div class="rail">
     ${card(nice(calDay), (onDay || empty('Nothing on this day.') + startButton('event', 'Add an event'))
       + (connected ? '' : linkRow('settings', 'Connect a calendar', '', 'Data'))
-      + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><button class="primary">Add event</button></form>`)}
+      + `<form data-form="event"><input type="text" name="title" required placeholder="New event"><input type="date" name="date" required value="${calDay}"><input type="time" name="time"><input type="text" name="place" maxlength="120" placeholder="Place (optional)" aria-label="Place, optional"><button class="primary">Add event</button></form>`)}
     ${card('Deadlines', (groupedTasks(open.slice(0, most)) || empty('No deadlines. Add them under School.'))
       + (open.length > most ? linkRow('school', `${open.length - most} more`, '') : ''))}
     ${card('Things to do', (mine.filter(t => !t.done).map(todoRow).join('') || empty('Nothing to do.') + startButton('todo', 'Add a to-do'))
       + (finished.length ? doneFold('todo', finished.length, finished.map(todoRow).join('') + '<div class="btns"><button data-cleardone="1">Clear finished</button></div>') : '')
-      + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional">' + repeatSelect('', ' aria-label="Repeat"') + '<button class="primary">Add</button></form>')}</div></div>`;
+      + '<form data-form="todo"><input type="text" name="title" required placeholder="Something to do"><input type="date" name="due" aria-label="Due date, optional">' + repeatSelect('', ' aria-label="Repeat"') + '<button class="primary">Add</button></form>')}${typeof clCard === 'function' ? clCard() : ''}</div></div>`;
 }
 function calendarsCard() {
   const imp = get('cal|import');
@@ -578,14 +595,14 @@ function onToday(live) {
   const planned = todayBlocks();
   if (!ev.length && !first && !planned.length) return '';
   return card('On today', ev.map(e => ({ time: e.time, html: eventRow(e, live) })).concat(planned).sort((a, b) => a.time.localeCompare(b.time)).map(x => x.html).join('')
-    + (first ? `<p class="muted tomorrow">Tomorrow: ${esc(eventTime(first))} ${esc(shortTitle(first.title))}${first.place ? ', ' + esc(first.place) : ''}</p>` : '') + planEntry(), 'onday');
+    + (first ? `<p class="muted tomorrow">Tomorrow: ${esc(eventTime(first))} ${esc(shortTitle(first.title))}${first.place ? ', ' + esc(first.place) : ''}${leaveNote(first)}</p>` : '') + planEntry(), 'onday');
 }
 // Mutes what has ended and labels what is current or next, without redrawing the screen.
 function tickEvents() {
   if (today() !== shownDay) return; // the redraw for the new day does it
   widgetsTick();
   const rows = [...document.querySelectorAll('#view .row[data-at]')], now = new Date();
-  const states = eventClock(rows.map(r => ({ time: r.dataset.at, end: r.dataset.end })), `${pad(now.getHours())}:${pad(now.getMinutes())}`);
+  const states = eventClock(rows.map(r => ({ time: r.dataset.at, end: r.dataset.end, travel: +r.dataset.leave || 0 })), `${pad(now.getHours())}:${pad(now.getMinutes())}`);
   rows.forEach((row, i) => {
     row.classList.toggle('over', states[i].over);
     row.querySelector('.next').textContent = states[i].label;
@@ -622,15 +639,15 @@ function nextCard(day, g) {
   const rows = ev.map(e => ({ time: e.time, html: eventRow(e, true, ' ev') })).concat(todayBlocks()).sort((a, b) => !a.time - !b.time || a.time.localeCompare(b.time));
   return card('Next', rows.map(x => x.html).join('')
     + (rows.length ? `<a class="row more-events" href="#calendar" hidden><span class="grow"></span>${ic('right')}</a>` : '')
-    + (first ? `<p class="muted tomorrow">Tomorrow: ${esc(eventTime(first))} ${esc(shortTitle(first.title))}${first.place ? ', ' + esc(first.place) : ''}</p>` : '')
+    + (first ? `<p class="muted tomorrow">Tomorrow: ${esc(eventTime(first))} ${esc(shortTitle(first.title))}${first.place ? ', ' + esc(first.place) : ''}${leaveNote(first)}</p>` : '')
     + open.map(dueRow).join('') + (more > 0 ? linkRow('school', `${more} more overdue`, '') : '') + gymRow(g) + planEntry(), 'nextup');
 }
 function phoneToday(d, day, open) {
   const g = gymDay(day), buy = toBuy(), drills = dueDrills().length;
-  return `${dayBar()}${day === d ? summaryLine() : ''}${phoneHero(day)}${weekCard(true)}${day === d ? bestsCard() : ''}${nextCard(day, g)}${todayWrapup(day)}${phoneLog(day)}${todayHabits(day)}${todayMoney(day)}
-    ${open.length ? card('Things to do', open.slice(0, 4).map(todoRow).join('') + (open.length > 4 ? linkRow('calendar', `${open.length - 4} more`, '') : ''), 'todos') : ''}
+  return `${dayBar()}${day === d ? summaryLine() : ''}${phoneHero(day)}${weekCard(true)}${day === d ? bestsCard() : ''}${nextCard(day, g)}${todayWrapup(day)}${phoneLog(day)}${todayAims(day)}${todayRevision(day)}${todayHabits(day)}${todayMoney(day)}
+    ${open.length || todayLists(day) ? card('Things to do', todayLists(day) + open.slice(0, 4).map(todoRow).join('') + (open.length > 4 ? linkRow('calendar', `${open.length - 4} more`, '') : ''), 'todos') : ''}
     ${nightCard(g)}${alertsCard(day === d && !!g.s)}${todaysMeals()}${day === d ? feedCard() : ''}
-    ${card('Also', (buy ? linkRow('food', 'Shopping', buy + ' to buy') : '') + (drills ? linkRow('poker', 'Poker drills', drills + ' due', 'Drills') : '') + linkRow('health', 'Trends and activity', '', 'Trends') + habitsEntry() + moneyEntry(), 'also')}`;
+    ${card('Also', (buy ? linkRow('food', 'Shopping', buy + ' to buy') : '') + (drills ? linkRow('poker', 'Poker drills', drills + ' due', 'Drills') : '') + linkRow('health', 'Trends and activity', '', 'Trends') + habitsEntry() + aimsEntry(day) + moneyEntry(), 'also')}`;
 }
 function todayView() {
   const d = today(), day = viewDay(), open = todos().filter(t => !t.done && !(t.repeat && t.due > d)); // a repeat waits for its day
@@ -639,9 +656,9 @@ function todayView() {
   const on = onToday(day === d); // without that card, the way to the plan is in Also
   return `${dayBar()}${day === d ? summaryLine() : ''}${hero(day)}${weekCard(true)}${day === d ? bestsCard() : ''}${alertsCard()}<div class="board">${trendCard()}${activityCard()}${nextUp()}</div><div class="cols">
     <div>${todaysMeals()}${on}
-    ${open.length ? card('Things to do', open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}${day === d ? feedCard() : ''}
-    ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('calendar', 'Add a to-do or event', '') + habitsEntry() + moneyEntry() + (on ? '' : planEntry()), 'also')}</div>
-    <div>${todayWrapup(day)}${card('Health', checklist(day), 'day')}${todayHabits(day)}${todayMoney(day)}</div>
+    ${open.length || todayLists(day) ? card('Things to do', todayLists(day) + open.slice(0, 6).map(todoRow).join(''), 'todos') : ''}${day === d ? feedCard() : ''}
+    ${card('Also', linkRow('food', 'Shopping', toBuy() + ' to buy') + linkRow('poker', 'Poker drills', dueDrills().length + ' due', 'Drills') + linkRow('calendar', 'Add a to-do or event', '') + habitsEntry() + aimsEntry(day) + moneyEntry() + (on ? '' : planEntry()), 'also')}</div>
+    <div>${todayWrapup(day)}${card('Health', checklist(day), 'day')}${todayAims(day)}${todayRevision(day)}${todayHabits(day)}${todayMoney(day)}</div>
     <div>${gymCards(day)}</div></div>`;
 }
 function moreView() {
@@ -655,10 +672,10 @@ function moreView() {
 function settingsView() {
   const c = config(), a = auth();
   return `<div class="grid">${parts('settings', {
-    Look: lookCard(),
+    Look: lookCard() + (typeof keysCard === 'function' ? keysCard() : ''),
     Targets: `${card('Daily targets', METRICS.map(metric).map(m => `<div class="row"><span class="grow">${m.name}</span>${m.check ? '' : `<input type="number" min="0" step="any" data-target="${m.id}" value="${m.target}" aria-label="${m.name} target"> ${m.unit}`}<button class="tick ${m.on ? 'on' : ''}" data-toggle="${m.id}" aria-pressed="${m.on}" aria-label="Track ${m.name}">${m.on ? 'On' : 'Off'}</button></div>`).join(''))}
     ${card('Jump block', `<form data-form="start"><label>Week 1 starts <input type="date" name="start" required value="${esc(get('cfg|start', ''))}"></label><button class="primary">Save</button></form>`)}
-    ${remindCard()}`,
+    ${remindCard()}${typeof leaveCard === 'function' ? leaveCard() : ''}`,
     Data: `${card('Sync between iPhone and laptop', `${a ? `<p>Signed in as ${esc(a.email)}.</p><div class="btns"><button class="primary" data-sync="1">Sync now</button><button data-signout="1">Sign out</button></div>`
       : `<p class="muted">Follow SETUP.md, then fill these in on each device.</p><form data-form="signin"><input type="url" name="url" required placeholder="Supabase project URL" value="${esc(c.url)}"><input type="text" name="key" required placeholder="Publishable (anon) key" value="${esc(c.key)}"><input type="email" name="email" required placeholder="Email" autocomplete="username"><input type="password" name="password" required placeholder="Password" autocomplete="current-password"><button class="primary">Sign in and sync</button></form>`}`)}
     ${minervaCard()}${calendarsCard()}${connectCard()}
@@ -703,7 +720,7 @@ document.addEventListener('input', e => {
 const VIEWS = { more: moreView, today: todayView, health: healthView, food: foodView, school: schoolView, calendar: calendarView, poker: pokerView, settings: settingsView, money: () => (typeof moneyView === 'function' ? moneyView() : '') };
 // On a phone the less-used forms fold behind a labelled row. A half-filled one stays open.
 const phone = matchMedia('(max-width:799px)');
-const FOLDS = { school: 'Add a deadline', event: 'Add an event', todo: 'Add a to-do', study: 'Log study time', link: 'Add a link', meal: 'Add a new meal', habit: 'Add a habit' };
+const FOLDS = { school: 'Add a deadline', event: 'Add an event', todo: 'Add a to-do', study: 'Log study time', link: 'Add a link', meal: 'Add a new meal', habit: 'Add a habit', cl: 'Add a list', exam: 'Add an exam' };
 function foldForms() {
   if (!phone.matches) return;
   document.querySelectorAll('#view form[data-form]').forEach(f => {
@@ -987,6 +1004,10 @@ document.addEventListener('submit', async e => {
   if (kind === 'spend' || kind === 'spendedit' || kind === 'budget') return moneySubmit(f, v); // money.js
   if (kind === 'note') return typeof keepNote === 'function' && keepNote(); // evening.js: Enter saves, with no redraw
   if (kind === 'block') return planSubmit(f, v); // plan.js
+  if (kind === 'aims') return aimsSubmit(f, v); // aims.js
+  if (kind === 'cl' || kind === 'cledit') return clSubmit(f, v); // lists.js
+  if (kind === 'walk' || kind === 'leave') return leaveSubmit(f, v); // leave.js
+  if (kind === 'exam' || kind === 'topics' || kind === 'topicedit') return reviseSubmit(f, v); // revise.js
   // with no date picked, a day typed at the end of the title is used
   if ((kind === 'todo' || kind === 'school') && !v.due) {
     const typed = readDate(v.title);
@@ -1018,7 +1039,7 @@ document.addEventListener('submit', async e => {
     addToShop(v.name);
   }
   else if (kind === 'school') set('school|' + newId(), { title: v.title, course: v.course, due: v.due, done: false });
-  else if (kind === 'event') set('event|' + newId(), { title: v.title, date: v.date, time: v.time });
+  else if (kind === 'event') set('event|' + newId(), { title: v.title, date: v.date, time: v.time, ...(v.place && v.place.trim() && { place: v.place.trim().slice(0, 120) }) });
   else if (kind === 'todo') set('todo|' + newId(), { title: v.title, due: v.due, done: false, ...(v.repeat && { repeat: v.repeat }) });
   else if (kind === 'study') {
     // quick add has a Uni button; everything else is poker study

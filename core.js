@@ -267,7 +267,8 @@ const RECORD_OK = {
   sleep: v => isObject(v) && Array.isArray(v.parts) && v.parts.every(p => Array.isArray(p) && isText(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])),
   school: v => isObject(v) && isText(v.title) && isDay(v.due),
   todo: v => isObject(v) && isText(v.title) && (!v.due || isDay(v.due)) && [undefined, '', 'day', 'week'].includes(v.repeat),
-  event: v => isObject(v) && isText(v.title) && isDay(v.date),
+  event: v => isObject(v) && isText(v.title) && isDay(v.date) && (v.place === undefined || (isText(v.place) && v.place.length <= 120)),
+  walk: v => isObject(v) && isText(v.place) && v.place.length >= 1 && v.place.length <= 120 && Number.isInteger(v.min) && v.min >= 0 && v.min <= 180 && Number.isFinite(v.at),
   study: v => isObject(v) && isDay(v.date) && Number.isFinite(v.min),
   shop: v => isObject(v) && isText(v.name),
   link: v => isObject(v) && isText(v.name) && isText(v.url),
@@ -282,6 +283,11 @@ const RECORD_OK = {
   habit: v => isObject(v) && isText(v.name) && v.name.length >= 1 && v.name.length <= 40 && Number.isInteger(v.goal) && v.goal >= 1 && v.goal <= 7 && Number.isFinite(v.at) && Number.isFinite(v.order),
   did: v => v === true,
   block: v => isObject(v) && isDay(v.date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) && Number.isInteger(v.min) && v.min >= 5 && v.min <= 720 && isText(v.title) && v.title.length >= 1 && v.title.length <= 200 && (v.ref === undefined || (isText(v.ref) && /^(todo|school|mdone)\|/.test(v.ref))),
+  exam: v => isObject(v) && isText(v.name) && v.name.length >= 1 && v.name.length <= 80 && isDay(v.date) && Number.isFinite(v.at),
+  topic: v => isObject(v) && isText(v.exam) && isText(v.name) && v.name.length >= 1 && v.name.length <= 120 && Number.isInteger(v.step) && v.step >= 0 && v.step <= 6 && isDay(v.due) && (v.last === '' || isDay(v.last)) && Number.isFinite(v.at) && (v.first === undefined || isDay(v.first)),
+  aims: (v, k) => isObject(v) && Array.isArray(v.list) && v.list.length >= 1 && v.list.length <= 3 && v.list.every(a => isObject(a) && isText(a.t) && a.t.length >= 1 && a.t.length <= 80 && typeof a.d === 'boolean') && Number.isFinite(v.at)
+    && (typeof k !== 'string' || (isDay(k.slice(5)) && fromIso(k.slice(5)).getDay() === 1)),
+  check: v => isObject(v) && isText(v.name) && v.name.length >= 1 && v.name.length <= 40 && Array.isArray(v.items) && v.items.length <= 40 && v.items.every(x => isObject(x) && isText(x.t) && x.t.length >= 1 && x.t.length <= 80 && typeof x.d === 'boolean') && Number.isFinite(v.at) && (v.used === '' || isDay(v.used)),
   note: v => isObject(v) && (v.mood === undefined || (Number.isInteger(v.mood) && v.mood >= 1 && v.mood <= 5)) && isText(v.text) && v.text.length <= 280 && !!(v.mood || v.text) && Number.isFinite(v.at),
   spend: v => isObject(v) && isDay(v.date) && Number.isFinite(v.amount) && v.amount > 0 && v.amount <= 100000 && isText(v.what) && v.what.length <= 60 && ['food', 'shop', 'travel', 'out', 'uni', 'home', 'other'].includes(v.cat),
   uni: v => isObject(v) && isDay(v.date) && Number.isFinite(v.min),
@@ -306,7 +312,7 @@ function readBackup(data, gymCheck) {
       try { v = JSON.parse(r.v); } catch (e) { bad(); }
       if (GYM_MAPS.includes(part)) (gymState[part] = gymState[part] || {})[rest.join('|')] = v;
       else gymState[part] = v;
-    } else if (Object.prototype.hasOwnProperty.call(RECORD_OK, kind) && !RECORD_OK[kind](r.v)) bad();
+    } else if (Object.prototype.hasOwnProperty.call(RECORD_OK, kind) && !RECORD_OK[kind](r.v, k)) bad();
   }
   gymCheck(gymState);
   return data.db;
@@ -327,7 +333,11 @@ function backupSummary(records) {
     count(starts('habit'), 'habit', 'habits'), count(starts('did'), 'habit tick', 'habit ticks'),
     count(starts('spend'), 'spending entry', 'spending entries'),
     count(starts('note'), 'daily note', 'daily notes'),
-    count(starts('block'), 'planned block', 'planned blocks')].filter(Boolean);
+    count(starts('block'), 'planned block', 'planned blocks'),
+    count(starts('exam'), 'exam', 'exams'), count(starts('topic'), 'revision topic', 'revision topics'),
+    count(starts('aims'), 'week of aims', 'weeks of aims'),
+    count(starts('check'), 'checklist', 'checklists'),
+    count(starts('walk'), 'travel time', 'travel times')].filter(Boolean);
   return `${lines.join('\n') || 'Settings and links only'}\n${plural(keys.length, 'record')} in all${newest > 1 ? `, newest from ${nice(iso(new Date(newest)))}` : ''}.`;
 }
 
@@ -495,16 +505,29 @@ function parseICSCheck() {
 
 // ---- Today's events against the clock ----
 // list: today's timed events in start order, as { time, end }; now: "HH:MM". Without an end an event counts as an hour.
-// Gives { over, label } for each. Only the current or next one has a label.
+// Gives { over, label } for each. Only the current or next one has a label, plus one later leave time.
+// travel: minutes to get there (leave.js). With it, that label says when to set off, unless that was yesterday.
 function eventClock(list, now) {
   const mins = t => +t.slice(0, 2) * 60 + +t.slice(3), at = mins(now);
-  let labelled = false;
+  let labelled = false, extra = false;
+  // minutes since midnight to set off for one not yet started, or -1
+  const leaveFor = e => (e.travel > 0 && mins(e.time) > at ? mins(e.time) - e.travel : -1);
+  const clockOf = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
   return list.map(e => {
     const over = at >= (e.end ? mins(e.end) : mins(e.time) + 60), wait = mins(e.time) - at;
-    if (over || labelled) return { over, label: '' };
+    if (over) return { over, label: '' };
+    if (labelled) { // one later event also says when to set off
+      const soon = extra ? -1 : leaveFor(e);
+      if (soon < 0) return { over, label: '' };
+      extra = true;
+      return { over, label: at >= soon ? 'Leave now' : `Leave by ${clockOf(soon)}` };
+    }
     labelled = true;
     const label = wait <= 0 ? (e.end ? `Now, until ${e.end}` : 'Now')
       : wait < 60 ? `In ${wait} min` : `In ${Math.floor(wait / 60)} h${wait % 60 ? ` ${wait % 60} min` : ''}`;
-    return { over, label };
+    const leave = leaveFor(e);
+    if (leave < 0) return { over, label };
+    const by = clockOf(leave);
+    return { over, label: at >= leave ? 'Leave now' : leave - at > 60 ? `${label}, leave by ${by}` : `Leave by ${by}` };
   });
 }

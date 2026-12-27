@@ -10,7 +10,7 @@ const LOOK_BGS = {
   black: ['Black', '#000000'], navy: ['Navy', '#0b1222'], forest: ['Forest', '#08150f'],
   plum: ['Plum', '#170b1e'], slate: ['Slate', '#15171b'], light: ['Light', '#f2f2f6']
 };
-const LOOK_CARDS = [['trends', 'Trends'], ['activity', 'Activity'], ['due', 'Due next'], ['habits', 'Habits'], ['spend', 'Spending'], ['wrapup', 'Wrap up the day'], ['meals', 'Meals today'], ['todos', 'Things to do'], ['feed', 'From your apps'], ['also', 'Also']];
+const LOOK_CARDS = [['trends', 'Trends'], ['activity', 'Activity'], ['due', 'Due next'], ['aims', 'This week’s aims'], ['revise', 'Revision'], ['habits', 'Habits'], ['spend', 'Spending'], ['wrapup', 'Wrap up the day'], ['meals', 'Meals today'], ['todos', 'Things to do'], ['feed', 'From your apps'], ['also', 'Also']];
 let look = { accent: 'purple', bg: 'black', custom: '#1d2a3a', size: 'normal', cards: 'glass', design: 'classic', hide: [], photo: '' };
 try { look = { ...look, ...JSON.parse(localStorage.getItem(LOOK_KEY)) }; } catch (e) { /* keep the default */ }
 

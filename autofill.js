@@ -202,7 +202,7 @@ function openItem(key) {
   const fields = box('Title', 'text', 'title', 'required')
     + (kind === 'school' ? box('Module', 'text', 'course') + box('Due date', 'date', 'due', 'required')
       : kind === 'todo' ? box('Due date, optional', 'date', 'due') + `<label>Repeat${repeatSelect(item.repeat)}</label>`
-      : box('Date', 'date', 'date', 'required') + box('Time, optional', 'time', 'time'));
+      : box('Date', 'date', 'date', 'required') + box('Time, optional', 'time', 'time') + (typeof leaveField === 'function' ? leaveField(item) : ''));
   editSheet().innerHTML = `<div class="sheet-head"><h2>Edit ${ITEM_KINDS[kind]}</h2><button type="button" class="icon" data-closeedit="1" aria-label="Close">${ic('close')}</button></div>
     <form data-form="edititem" data-key="${esc(key)}">${fields}<button class="primary">Save changes</button></form>`;
   editSheet().setAttribute('aria-label', 'Edit ' + ITEM_KINDS[kind]);
@@ -235,6 +235,12 @@ document.addEventListener('submit', e => {
   if (f.dataset.form !== 'edititem') return;
   const key = f.dataset.key, old = get(key), v = Object.fromEntries(new FormData(f));
   if (v.repeat && !v.due) v.due = today(); // a repeat needs a day to count from
-  if (old && v.title.trim()) set(key, { ...old, ...v, title: v.title.trim() });
+  const { travel, ...fields } = v, box = f.elements && f.elements.travel;
+  if (fields.place !== undefined) { fields.place = fields.place.trim().slice(0, 120); offerUndo('Saved'); }
+  if (old && v.title.trim()) {
+    set(key, { ...old, ...fields, title: v.title.trim() });
+    // only a changed figure is saved, so moving an event does not carry the old place's minutes along
+    if (box && travel !== box.defaultValue) leaveSave(fields.place, travel);
+  }
   editSheet().close();
 });

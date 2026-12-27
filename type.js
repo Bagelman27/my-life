@@ -206,12 +206,19 @@ function readDeadline(line, today_) {
     () => set('school|' + newId(), { title, course, due: found.date, done: false }));
 }
 
+// a checklist's name, or "list <name>" or "open <name>": nothing is saved, Add only opens it
+function readList(line) {
+  if (typeof clAll !== 'function') return null;
+  const said = line.toLowerCase(), c = clAll().find(x => [x.name, 'list ' + x.name, 'open ' + x.name].some(w => tidy(w).replace(/\.$/, '').toLowerCase() === said));
+  return c ? read('list', c.name, `Checklist: open ${c.name}`, () => clOpen(c.key)) : null;
+}
+
 // What a line would save: { kind, label, preview, apply }. Nothing is written until apply() runs.
 function readLine(text, now = new Date()) {
   const line = tidy(String(text ?? '').replace(/\b([ap])\.m\.?/gi, '$1m')).replace(/\s*\.$/, '');
   if (!line) return nothing('');
   const today_ = iso(now), day = pickedDay || today_; // health figures go to the day being looked at
-  const found = readSpend(line, today_) || readHealthLine(line, day, today_) || readStudy(line, today_) || readNote(line, today_) || readHabit(line, today_)
+  const found = readList(line) || readSpend(line, today_) || readHealthLine(line, day, today_) || readStudy(line, today_) || readNote(line, today_) || readHabit(line, today_)
     || readShop(line, today_) || readBlock(line, today_) || readEvent(line, today_) || readDeadline(line, today_);
   if (found) return found;
   const due = dayAtEnd(line, today_);
@@ -251,6 +258,12 @@ function typeSave(f, forceTodo) {
   if (!r.apply) return typeShow(f);
   f.elements.line.value = '';
   dropDrafts(f);
+  if (r.kind === 'list') { // no record, so no Undo and no "Added"
+    delete typeSaid[group];
+    if (group === 'quick') sheet().close();
+    typeShow(f);
+    return r.apply();
+  }
   const mine = typeSaid[group] = { said: `Added: ${r.label}` };
   offerUndo(`Added ${r.label}`, undo => { mine.undo = undo; if (typeSaid[group] === mine) typeShow(typeBox(group)); });
   r.apply();
@@ -301,9 +314,11 @@ function typeCheck() {
     set('habit|h2', { name: 'Read', goal: 7, at: 1, order: 1 });
     set('did|2026-12-28|h2', true);
     set('module|m1', { name: 'MATH1010 Calculus', parts: [] });
+    set('check|c1', { name: 'Match day', items: [], at: 1, used: '' });
     const now = new Date(2026, 11, 28, 10), stored = JSON.stringify(db);
     // line, kind, words the preview must hold
     const lines = [
+      ...(typeof clAll === 'function' ? [['match day.', 'list', 'Checklist: open Match day'], ['list Match day', 'list', 'open Match day'], ['open match day', 'list', 'open Match day'], ['open the window', 'todo', 'open the window']] : []),
       ['spent 4.50 lunch', 'spend', '4.50, lunch, Food and drink'], ['Spent £4.50 on lunch.', 'spend', '4.50, lunch'], ['£4.50 lunch', 'spend', 'lunch'],
       ['lunch £4.50', 'spend', 'lunch'], ['paid 20 train yesterday', 'spend', 'yesterday'], ['pay £20 rent fri', 'todo', 'To-do: pay £20 rent, Fri'],
       ['weight 75.2', 'weight', 'set to 75.2 kg'], ['Weigh 75.2kg', 'weight', '75.2'], ['75.2 kg', 'weight', '75.2'], ['weight 4', 'none', 'between'],

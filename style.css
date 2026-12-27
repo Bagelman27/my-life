@@ -56,6 +56,8 @@ button:disabled{cursor:default;transform:none}
 @media (hover:hover){button:not(:disabled):hover,.btn:hover{filter:brightness(1.06)}}
 button.primary{background:var(--ink);color:var(--bg)}
 input,select,textarea{font:inherit;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--fill);border:1px solid transparent;border-radius:12px;padding:8px 12px;min-height:44px;max-width:100%}
+/* under 16px iPhone Safari zooms the page when the box is focused */
+html :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){font-size:max(16px,1rem,1em)}
 input:focus,textarea:focus{border-color:var(--accent);outline:none}
 ::placeholder{color:var(--muted);opacity:1}
 textarea{width:100%;min-height:70px}
@@ -495,7 +497,7 @@ svg[data-points],.weekbars [title],.week-grid [title],.heat [title]{cursor:point
 html[data-size=large]{font-size:112.5%}
 html[data-photo] body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,.7)),var(--photo) center/cover no-repeat}
 html[data-hide~=trends] #view[data-tab=today] .trends,html[data-hide~=activity] #view[data-tab=today] .activity,html[data-hide~=due] #view[data-tab=today] .due,
-html[data-hide~=habits] #view[data-tab=today] .habits,html[data-hide~=spend] #view[data-tab=today] .spend,html[data-hide~=wrapup] #view[data-tab=today] .wrapup,html[data-hide~=meals] #view[data-tab=today] .meals,html[data-hide~=todos] #view[data-tab=today] .todos,html[data-hide~=feed] #view[data-tab=today] .feed,html[data-hide~=also] #view[data-tab=today] .also{display:none!important}
+html[data-hide~=aims] #view[data-tab=today] .aims,html[data-hide~=revise] #view[data-tab=today] .revise,html[data-hide~=habits] #view[data-tab=today] .habits,html[data-hide~=spend] #view[data-tab=today] .spend,html[data-hide~=wrapup] #view[data-tab=today] .wrapup,html[data-hide~=meals] #view[data-tab=today] .meals,html[data-hide~=todos] #view[data-tab=today] .todos,html[data-hide~=feed] #view[data-tab=today] .feed,html[data-hide~=also] #view[data-tab=today] .also{display:none!important}
 .chips.look{flex-wrap:wrap;overflow:visible;margin:0;padding:6px 0}
 .chips.look button{min-height:44px}
 /* tabs on the long phone screens */
@@ -662,3 +664,50 @@ form.spendform input[name=what]{flex:2 1 130px;min-width:0}
 .w-ask button[hidden]{display:none}
 .w-ask form:has(:is([data-typetodo],[data-typeundo]):not([hidden])) :is([data-openquick],a){display:none}
 .typebox .typeeg{flex:1 1 100%}
+/* revision planner (revise.js) */
+.exam{padding-bottom:4px;border-bottom:1px solid var(--line)}
+.exam>.row{border-bottom:0}
+.exam textarea{flex:1 1 100%}
+.group.revise :is(button,input,summary){min-height:44px}
+.group.revise .row button.icon{min-width:44px}
+#edit .revtopic{min-height:6.6em;margin:8px 0;font-size:1.15rem;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+#edit .revexam,#edit .revsaid p{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.revans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#edit .revbody .revans button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:6px 4px;border-radius:12px;line-height:1.2}
+.revans small{font-size:.75rem;font-weight:400;color:var(--muted)}
+.revsaid{display:flex;align-items:center;gap:8px;min-height:48px}
+.revsaid p{flex:1;min-width:0;margin:0}
+.revsaid button,#edit .revbody button,#edit form[data-form=topicedit] button{min-height:44px}
+/* weekly aims (aims.js) */
+.group.aims button{min-height:44px}
+.group.aims .row>.grow{overflow-wrap:anywhere}
+#edit form[data-form=aims] button{min-height:44px}
+#edit form[data-form=aims] p{flex:1 1 100%;margin:0}
+#edit form[data-form=aims] p:empty{display:none}
+#edit form[data-form=aims] .planpick{overflow-wrap:anywhere}
+/* checklists (lists.js) */
+.group.checklists button,.clrow button.rowedit{min-height:44px}
+.group.checklists button.gymrow>.muted{flex:none}
+.group.checklists button.gymrow>.grow,.clsheet .clitem>span:last-child{overflow-wrap:anywhere}
+.clsheet p{margin:8px 0 0}
+#edit .clsheet button.clitem{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:48px;padding:6px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;font-weight:400;text-align:left}
+.clbox{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;margin:0 9px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ring);color:transparent}
+.clbox svg{width:15px;height:15px;stroke-width:3}
+.clitem[aria-pressed=true] .clbox{background:var(--good);box-shadow:none;color:var(--on-good)}
+.clsheet .btns button,#edit form[data-form=cledit] button{min-height:44px}
+#edit form[data-form=cledit] textarea{width:100%}
+/* keyboard shortcuts (keys.js) */
+.group.keyboard button{min-height:44px}
+.group.keyboard button.tick{width:44px;height:44px;border-width:10px}
+.keyshelp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:0 20px}
+.keyrow{display:flex;align-items:center;gap:10px;padding:5px 0}
+.keyrow>span:first-child{flex:none;min-width:4.6em}
+.keyrow>span:last-child{min-width:0;overflow-wrap:anywhere}
+.keyshelp kbd{display:inline-block;min-width:1.8em;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--fill);font:inherit;font-size:.82rem;text-align:center;white-space:nowrap}
+/* leave by (leave.js) */
+.row button.placebtn{display:block;min-height:44px;max-width:100%;padding:0;border-radius:0;background:none;font-weight:400;text-align:left;overflow-wrap:anywhere}
+.group.leaveby button,#edit form[data-form=walk] button{min-height:44px}
+.group.leaveby label{display:flex;flex-direction:column;gap:4px;flex:1 1 150px;min-width:0}
+#edit .leavenote{flex:1 1 100%;margin:0}
+#edit form[data-form=walk] p:empty{display:none}
+#edit form[data-form=walk] p{flex:1 1 100%;margin:0}

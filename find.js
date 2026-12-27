@@ -2,7 +2,7 @@
 
 // ---- Search ----
 // Only the record kinds named below are read: never private or settings records, or calendar link addresses.
-const FIND_GROUPS = ['To-dos', 'Deadlines', 'Events', 'Plan', 'Habits', 'Meals', 'Meal plan', 'Shopping', 'Spending', 'Links', 'Module grades', 'Study notes', 'Daily notes', 'Poker sessions', 'Uni focus', 'Gym exercises', 'Gym notes'];
+const FIND_GROUPS = ['To-dos', 'Deadlines', 'Events', 'Plan', 'Habits', 'Aims', 'Checklists', 'Revision', 'Meals', 'Meal plan', 'Shopping', 'Spending', 'Links', 'Module grades', 'Study notes', 'Daily notes', 'Poker sessions', 'Uni focus', 'Gym exercises', 'Gym notes'];
 const plainText = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // today and later soonest first, then the past latest first, then things with no date
 function dateRank(date, now = today()) {
@@ -84,6 +84,19 @@ function findItems() {
   // only a snippet is shown; the whole line is searched
   if (typeof notes === 'function') notes().filter(n => n.text).forEach(n => add('Daily notes', n.text.length > 60 ? n.text.slice(0, 59) + '…' : n.text, nice(n.id), n.id, { more: n.text, view: 'today', before: () => pickDay(n.id), find: () => document.querySelector('#view .wrapup') }));
   if (typeof blocks === 'function') blocks().map(blockView).forEach(b => add('Plan', b.title, `${nice(b.date)}, ${b.time}`, b.date, { view: 'calendar', before: () => showDay(b.date), find: () => document.querySelector(`#view [data-block="${b.key}"]`) }));
+  if (typeof aimsGet === 'function') [0, 7].forEach(ahead => {
+    const monday = aimsStep(aimsMonday(), ahead), r = aimsGet(monday);
+    if (r) r.list.forEach(a => add('Aims', a.t, [`Week of ${nice(monday)}`, a.d ? 'done' : ''].filter(Boolean).join(', '), monday, { view: 'today', find: () => aimsOpen(monday) })); // the sheet opens; there is no row to outline
+  });
+  // the sheet opens; there is no row to outline
+  if (typeof clAll === 'function') clAll().forEach(c => add('Checklists', c.name, plural(c.items.length, 'thing'), '', { more: c.items.map(x => x.t).join(' '), view: 'calendar', find: () => clOpen(c.key) }));
+  if (typeof exams === 'function') {
+    const all = exams(), mine = topics();
+    all.forEach(e => {
+      add('Revision', e.name, 'Exam ' + nice(e.date), e.date, { view: 'school', find: () => document.querySelector(`#view [data-exam="${e.id}"] .row, #view [data-del="${e.key}"]`) });
+      if (e.date >= d) mine.filter(t => t.exam === e.id).forEach(t => add('Revision', t.name, `${e.name}, ${revState(t, e, d).replace(/^./, c => c.toLowerCase())}`, e.date, { view: 'school', find: () => document.querySelector(`#view [data-topicedit="${t.key}"]`)?.closest('.row') }));
+    });
+  }
   items.push(...gymExercises());
   const start = get('cfg|start');
   Object.keys(db).filter(k => k.startsWith('gym|notes|') && db[k].v !== null).forEach(k => {
@@ -194,10 +207,14 @@ function weekReview(monday, now = today(), sessions = gymSessions) {
   }).length;
   const soon = iso(addDays(fromIso(now), 7)), due = tasks().filter(t => !t.done && t.due >= now && t.due <= soon).length;
   if (done || due) lines.push(['Deadlines', `${done} done this week, ${due} due in the next 7 days`]);
+  const aimed = typeof aimsLine === 'function' && aimsLine(monday);
+  if (aimed) lines.push(aimed);
   const habit = typeof habitLine === 'function' && habitLine(monday, end);
   if (habit) lines.push(habit);
   const spent = typeof spendLine === 'function' && spendLine(monday, end);
   if (spent) lines.push(spent);
+  const revised = typeof reviseLine === 'function' && reviseLine(monday, end);
+  if (revised) lines.push(revised);
   const mood = typeof moodLine === 'function' && moodLine(monday, end);
   if (mood) lines.push(mood);
   return lines;

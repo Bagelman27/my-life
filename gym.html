@@ -99,6 +99,8 @@ body:has(#stepper) main{padding-bottom:300px}
 .n{color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
 .colh{color:var(--muted);font-size:.78rem}
 input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-height:42px;font-variant-numeric:tabular-nums}
+/* under 16px iPhone Safari zooms the page when the box is focused */
+html :is(input:not([type=checkbox],[type=range],[type=radio],[type=file]),select,textarea){font-size:max(16px,1rem,1em)}
 input::placeholder{color:var(--muted);opacity:.7}
 input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tk{width:44px;height:44px;justify-self:center;align-self:center;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:.9rem;cursor:pointer}
@@ -177,6 +179,7 @@ main.editing{padding-bottom:240px}
 .epanel{display:grid;gap:8px;padding:0 8px 10px}
 .est{display:grid;grid-template-columns:4.6rem 44px minmax(0,1fr) 44px;gap:6px;align-items:center;font-size:.9rem}
 .est output,.est input{text-align:center;font-weight:700}
+.est input{padding-left:4px;padding-right:4px;min-width:0}
 .est .btn,.eacts .btn{min-height:44px}
 .est .btn{padding:0;font-size:1.3rem}
 .eacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}

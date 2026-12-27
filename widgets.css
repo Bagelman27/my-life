@@ -184,7 +184,7 @@ html[data-widgets] .w-rest .group{margin:0 0 14px}
 .w-foot button{min-height:30px;padding:0 12px;font-size:.8rem}
 
 .w-moon{align-items:stretch}
-.w-moon input[type=date]{min-height:26px;margin-left:-4px;padding:0 4px;border-radius:8px;background:transparent;color:var(--muted);font-size:.84rem}
+.w-moon input[type=date]{min-height:26px;margin-left:-4px;padding:0 4px;border-radius:8px;background:transparent;color:var(--muted);font-size:max(16px,1rem)}
 .w-moon .w-head>b{color:var(--accent-soft)}
 .w-moon canvas{flex:1 1 0;height:0;min-height:0;width:100%;object-fit:contain;margin:4px 0}
 .w-ruler{display:grid;grid-template-columns:repeat(7,1fr);background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/35)) 0 0/100% 7px no-repeat}

@@ -79,9 +79,12 @@ const span = x => `${toTime(x.start)}–${toTime(x.end)}`;
 function tlItem(x, lo) {
   const b = x.block, cls = `tlitem ${b ? 'tlblock' : 'tlev'} ${b && b.done ? 'done' : ''}`;
   const style = `top:${((x.from - lo) * PX).toFixed(1)}px;height:${((x.to - x.from) * PX - 2).toFixed(1)}px;left:${(x.column / x.columns * 100).toFixed(2)}%;width:calc(${(100 / x.columns).toFixed(2)}% - 2px)`;
-  const body = `<b>${esc(x.title)}</b> <span>${span(x)}</span>`, label = esc(`${x.title}, ${span(x)}${b ? `, planned${b.done ? ', done' : ''}` : ''}`);
+  // an event's time to set off, where the block is tall enough for it
+  const place = !b && x.event && x.event.place, off = place && x.end - x.start >= 60 && typeof leaveAt === 'function' ? leaveAt(x.event.time, place) : '';
+  const body = `<b>${esc(x.title)}</b> <span>${span(x)}</span>${off ? ` <span class="muted">Leave ${off}</span>` : ''}`, label = esc(`${x.title}, ${span(x)}${b ? `, planned${b.done ? ', done' : ''}` : ''}`);
   if (b) return `<button type="button" class="${cls}" style="${style}" data-block="${b.key}" aria-label="${label}">${body}</button>`;
-  return x.key ? `<button type="button" class="${cls}" style="${style}" data-edititem="${esc(x.key)}" aria-label="Edit ${label}">${body}</button>` : `<div class="${cls}" style="${style}">${body}</div>`;
+  return x.key ? `<button type="button" class="${cls}" style="${style}" data-edititem="${esc(x.key)}" aria-label="Edit ${label}">${body}</button>`
+    : place && typeof leaveOpen === 'function' ? `<button type="button" class="${cls}" style="${style}" data-leaveplace="${esc(place)}" aria-label="${label}${off ? `, leave ${off}` : ''}. Travel time to ${esc(place)}">${body}</button>` : `<div class="${cls}" style="${style}">${body}</div>`;
 }
 function dayGrid(day) {
   const items = layoutDay(dayItems(day)), isToday = day === planDate(), gaps = gapsOn(day, items);
@@ -89,6 +92,7 @@ function dayGrid(day) {
   const hi = Math.min(1440, Math.max(DAY_TO, ...items.map(x => Math.ceil((x.to + 60) / 60) * 60)));
   const top = m => ((m - lo) * PX).toFixed(1);
   const above = events(day, day).filter(e => !/^\d\d:\d\d/.test(e.time)).map(e => `<div class="witem event">${titleBox(e.key, e.title, `<span class="muted">all day</span> ${esc(shortTitle(e.title))}`)}</div>`)
+    .concat((typeof reviseDates === 'function' ? reviseDates(day, day) : []).map(e => `<div class="witem due"><span class="grow">${esc(e.title)}</span></div>`))
     .concat(tasks().filter(t => t.due === day).map(t => `<div class="witem due">${titleBox(t.minerva ? '' : t.key, t.title, `<span class="muted">Due${t.time ? ' ' + esc(t.time) : ''}</span> ${esc(shortTitle(t.title))}`, t.done ? 'struck' : '')}</div>`));
   const free = gaps.map(g => {
     // start below anything short that is drawn taller than it is
@@ -145,9 +149,10 @@ function openPlan(day, start, len, key) {
   if (v) { start = v.start; len = b.min; day = b.date; }
   const lengths = [...new Set(LENGTHS.concat(len))].sort((x, y) => x - y);
   const picks = v ? '' : pickList(day).map(t => `<button type="button" class="planpick" data-planpick="${esc(t.key)}" data-name="${esc(shortTitle(t.title).slice(0, 200))}" aria-pressed="false">${esc(shortTitle(t.title))} <span class="muted">${t.key.startsWith('todo|') ? (t.due ? nice(t.due) : 'No date') : 'Due ' + nice(t.due)}</span></button>`).join('');
+  const revision = !v && typeof revisePick === 'function' ? revisePick(day) : '';
   const box = editSheet();
   box.innerHTML = `<div class="sheet-head"><h2>${heading}</h2><button type="button" class="icon" data-closeedit="1" aria-label="Close">${ic('close')}</button></div>
-    <form data-form="block" data-date="${day}" ${v ? `data-key="${key}"` : ''}>${picks}
+    <form data-form="block" data-date="${day}" ${v ? `data-key="${key}"` : ''}>${revision}${picks}
       <label>Title<input type="text" name="title" required maxlength="200" value="${v ? esc(v.title.slice(0, 200)) : ''}" autocomplete="off"></label><input type="hidden" name="ref" value="${v && b.ref ? esc(b.ref) : ''}">
       <label>Starts<input type="time" name="time" required value="${toTime(start)}"></label><input type="hidden" name="min" value="${len}">
       <div class="planlens" role="group" aria-label="Length">${lengths.map(m => `<button type="button" data-planmin="${m}" aria-pressed="${m === len}">${gymSpan(m)}</button>`).join('')}</div>
@@ -199,7 +204,13 @@ document.addEventListener('click', e => {
   else if (d.planpick) {
     const f = t.closest('form');
     f.elements.title.value = d.name; f.elements.ref.value = d.planpick;
-    f.querySelectorAll('[data-planpick]').forEach(x => x.setAttribute('aria-pressed', x === t));
+    f.querySelectorAll('.planpick').forEach(x => x.setAttribute('aria-pressed', x === t));
+  } else if (d.revpick) { // revise.js: a 45 minute block with no ref
+    const f = t.closest('form');
+    f.elements.title.value = d.revpick; f.elements.ref.value = ''; f.elements.min.value = 45;
+    f.querySelectorAll('.planpick').forEach(x => x.setAttribute('aria-pressed', x === t));
+    f.querySelectorAll('[data-planmin]').forEach(x => x.setAttribute('aria-pressed', x.dataset.planmin === '45'));
+    planNote(f);
   } else if (d.planmin) {
     const f = t.closest('form');
     f.elements.min.value = d.planmin;
@@ -215,7 +226,7 @@ document.addEventListener('input', e => {
   if (!f || f.dataset.form !== 'block') return;
   if (e.target.name === 'title') { // typed words are no longer the picked thing
     f.elements.ref.value = '';
-    f.querySelectorAll('[data-planpick]').forEach(x => x.setAttribute('aria-pressed', 'false'));
+    f.querySelectorAll('.planpick').forEach(x => x.setAttribute('aria-pressed', 'false'));
   } else if (e.target.name === 'time') planNote(f);
 });
 
